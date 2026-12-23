@@ -38,6 +38,10 @@ class AppEinstellungen(Grundeinstellungen):
                                  description="Spricht mit den festen Stimmen des Katalogs.")
     dienst_klonen: str = Field("klangwerk-klonen", title="Dienst für Klonstimmen", json_schema_extra=SPRECHEN,
                                description="Spricht mit einer Stimme nach ihrer Referenzprobe.")
+    dienst_klonen_laufend: str = Field("klangwerk-klonen-8bit", title="Dienst für Klonstimmen, laufend", json_schema_extra=SPRECHEN,
+                                       description="Spricht für Apps, die beim ersten Ton schon abspielen (Gespräch mit dem "
+                                                   "Assistenten). Er muss schneller rechnen, als gesprochen wird, sonst "
+                                                   "stockt die Wiedergabe.")
     dienst_hoeren: str = Field("klangwerk-hoeren", title="Dienst zum Hören", json_schema_extra=SPRECHEN,
                                description="Hört den Referenztext einer Stimme heraus, wenn keiner angegeben ist, und "
                                            "prüft die Aussprache.")

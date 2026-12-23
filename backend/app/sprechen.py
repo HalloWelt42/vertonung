@@ -1,14 +1,19 @@
 """Die Sprechdienste des Klangwerks, erreicht über die Leitstelle: feste Stimmen (`POST /tts`, Katalog über
 `GET /tts/voices`) und Klonstimmen (`POST /tts/clone` mit Referenzprobe). Beide liefern WAV, 16 Bit, 24 kHz mono, die
-man beim selben Dienst abholt (`GET /tts/audio/<datei>`). Hier wird nur übersetzt; Prüfen und Fügen macht das Werk."""
+man beim selben Dienst abholt (`GET /tts/audio/<datei>`). Laufend geben sie den Ton schon beim Rechnen heraus (`POST
+/tts/strom` oder `/tts/clone/strom`, dann `GET /tts/strom/<kennung>`). Hier wird nur übersetzt; Prüfen und Fügen macht
+das Werk."""
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
+from contextlib import aclosing
 from dataclasses import dataclass, replace
 from pathlib import Path
+from typing import Any
 
-from appkern.leitstelle import Leitstelle
+from appkern.leitstelle import Dienst, Leitstelle
+from appkern.ton import ARBEIT
 
 SPRACHNAMEN = {"de": "german", "en": "english", "fr": "french", "es": "spanish", "it": "italian"}
 
@@ -45,9 +50,42 @@ def mit_modus(stimme: "Gewaehlt", gewuenscht: str, sprache: str, sprachfremd: st
 Gewaehlt = Katalogstimme | Klonstimme
 
 
+@dataclass(frozen=True)
+class Dienstnamen:
+    """Kennungen der Sprechdienste bei der Leitstelle."""
+    fest: str
+    klon: str
+    klon_laufend: str
+
+
+KOPF_BYTES = 44               # so lang ist der Kopf der laufenden WAV
+
+
+class UnbekanntesFormat(Exception):
+    """Der Sprechdienst liefert laufenden Ton in einem anderen Format als 16 Bit, 24 kHz mono."""
+
+
+async def _pcm(daten: AsyncIterator[bytes]) -> AsyncIterator[bytes]:
+    """Aus der laufenden WAV die reinen Werte, immer ganze Werte zu zwei Byte, gleich wie die Leitung sie teilt."""
+    rest, kopf = b"", True
+    async with aclosing(daten):
+        async for teil in daten:
+            rest += teil
+            if kopf:
+                if len(rest) < KOPF_BYTES:
+                    continue
+                if rest[:4] != b"RIFF" or int.from_bytes(rest[24:28], "little") != ARBEIT.rate or rest[22:24] != b"\x01\x00":
+                    raise UnbekanntesFormat("Der Sprechdienst liefert laufenden Ton in einem unbekannten Format")
+                rest, kopf = rest[KOPF_BYTES:], False
+            ganz = len(rest) - len(rest) % 2
+            if ganz:
+                yield rest[:ganz]
+                rest = rest[ganz:]
+
+
 class Sprechdienst:
-    def __init__(self, leitstelle: Callable[[], Leitstelle | None], namen: Callable[[], tuple[str, str]]) -> None:
-        """`namen` liefert die Kennungen der Dienste für feste Stimmen und für Klonstimmen (aus den Einstellungen)."""
+    def __init__(self, leitstelle: Callable[[], Leitstelle | None], namen: Callable[[], Dienstnamen]) -> None:
+        """`namen` liefert die Kennungen der Dienste (aus den Einstellungen)."""
         self._ls = leitstelle
         self._namen = namen
 
@@ -58,21 +96,43 @@ class Sprechdienst:
         return ls
 
     async def katalog(self) -> list[str]:
-        antwort = await self._leitstelle().dienst(self._namen()[0]).json("GET", "/tts/voices", titel="Stimmen des Katalogs")
+        antwort = await self._leitstelle().dienst(self._namen().fest).json("GET", "/tts/voices", titel="Stimmen des Katalogs")
         return [str(s) for s in antwort.get("speakers") or []]
 
-    async def sprechen(self, text: str, stimme: Gewaehlt, sprache: str, tempo: float, ziel: Path, *, titel: str = "") -> Path:
+    @staticmethod
+    async def _beauftragen(dienst: Dienst, pfade: tuple[str, str], text: str, stimme: Gewaehlt, sprache: str, tempo: float,
+                           titel: str) -> dict[str, Any]:
+        """`pfade`: der Aufruf für feste Stimmen und der für Klonstimmen."""
         sprache_name = SPRACHNAMEN.get(sprache, "german")
-        dienst = self._leitstelle().dienst(self._namen()[0 if isinstance(stimme, Katalogstimme) else 1])
+        if isinstance(stimme, Katalogstimme):
+            return await dienst.json("POST", pfade[0], titel=titel,
+                                     json={"text": text, "language": sprache_name, "speed": tempo,
+                                           **({"voice": stimme.name} if stimme.name else {})})
+        with open(stimme.referenz, "rb") as referenz:
+            return await dienst.json("POST", pfade[1], titel=titel,
+                                     data={"text": text, "ref_text": stimme.referenztext, "language": sprache_name,
+                                           "speed": str(tempo), "modus": stimme.modus},
+                                     files={"ref_audio": (stimme.referenz.name, referenz, "audio/wav")})
+
+    async def sprechen(self, text: str, stimme: Gewaehlt, sprache: str, tempo: float, ziel: Path, *, titel: str = "") -> Path:
+        namen = self._namen()
+        dienst = self._leitstelle().dienst(namen.fest if isinstance(stimme, Katalogstimme) else namen.klon)
         async with dienst.gebunden():         # die Datei liegt bei der Instanz, die gesprochen hat
-            if isinstance(stimme, Katalogstimme):
-                antwort = await dienst.json("POST", "/tts", titel=titel,
-                                            json={"text": text, "language": sprache_name, "speed": tempo,
-                                                  **({"voice": stimme.name} if stimme.name else {})})
-            else:
-                with open(stimme.referenz, "rb") as referenz:
-                    antwort = await dienst.json("POST", "/tts/clone", titel=titel,
-                                                data={"text": text, "ref_text": stimme.referenztext, "language": sprache_name,
-                                                      "speed": str(tempo), "modus": stimme.modus},
-                                                files={"ref_audio": (stimme.referenz.name, referenz, "audio/wav")})
+            antwort = await self._beauftragen(dienst, ("/tts", "/tts/clone"), text, stimme, sprache, tempo, titel)
             return await dienst.herunterladen(f"/tts/audio/{antwort['filename']}", ziel, titel=titel)
+
+    async def laufend(self, text: str, stimme: Gewaehlt, sprache: str, *, titel: str = "") -> AsyncIterator[bytes]:
+        """Der Ton als reine Werte (Format ARBEIT.rate, 16 Bit, mono), während der Dienst noch rechnet. Was schiefgeht,
+        bevor etwas zu hören ist, kommt als Fehler vor dem ersten Stück."""
+        namen = self._namen()
+        dienst = self._leitstelle().dienst(namen.fest if isinstance(stimme, Katalogstimme) else namen.klon_laufend)
+        async with dienst.gebunden():
+            antwort = await self._beauftragen(dienst, ("/tts/strom", "/tts/clone/strom"), text, stimme, sprache, 1.0, titel)
+            werte = _pcm(dienst.strom(f"/tts/strom/{antwort['strom']}", titel=titel))
+            erstes = await anext(werte, None)
+        # Die Bindung gilt nur, bis der Abruf läuft: Über ein `yield` hinweg darf sie nicht offen bleiben
+        async with aclosing(werte):
+            if erstes is not None:
+                yield erstes
+                async for w in werte:
+                    yield w

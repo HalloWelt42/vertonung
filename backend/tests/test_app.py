@@ -152,7 +152,7 @@ async def test_auswahl_statt_freitext(app, monkeypatch):
 
 async def test_ohne_stimme_spricht_die_vorgabe_des_sprechdienstes(tmp_path):
     from app.modell.plan import StimmWahl
-    from app.sprechen import Katalogstimme, Sprechdienst
+    from app.sprechen import Dienstnamen, Katalogstimme, Sprechdienst
 
     gesendet: list[dict] = []
 
@@ -174,7 +174,7 @@ async def test_ohne_stimme_spricht_die_vorgabe_des_sprechdienstes(tmp_path):
         def dienst(self, name):
             return Dienst()
 
-    sprechen = Sprechdienst(lambda: Leitstelle(), lambda: ("sprechen", "klonen"))
+    sprechen = Sprechdienst(lambda: Leitstelle(), lambda: Dienstnamen("sprechen", "klonen", "klonen-laufend"))
     await sprechen.sprechen("Hallo.", Katalogstimme(""), "de", 1.0, tmp_path / "a.wav")
     await sprechen.sprechen("Hallo.", Katalogstimme("aiden"), "de", 1.0, tmp_path / "b.wav")
     assert "voice" not in gesendet[0] and gesendet[1]["voice"] == "aiden"

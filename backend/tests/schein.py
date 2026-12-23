@@ -45,6 +45,18 @@ def ton_stereo(dauer_s: float) -> bytes:
     return puffer.getvalue()
 
 
+class Haeppchen(httpx.AsyncByteStream):
+    """Eine Antwort in krummen Teilen, wie sie von der Leitung kommt: mitten im Kopf und mitten im Wert getrennt."""
+
+    def __init__(self, daten: bytes) -> None:
+        self.daten = daten
+
+    async def __aiter__(self):
+        yield self.daten[:30]
+        for i in range(30, len(self.daten), 5001):
+            yield self.daten[i:i + 5001]
+
+
 class ScheinLeitstelle:
     def __init__(self) -> None:
         self.aufrufe: list[tuple[str, str]] = []      # (Stimme oder "klon", Text)
@@ -53,6 +65,9 @@ class ScheinLeitstelle:
         self.modelle: list[str | None] = []         # das Modell jeder Anfrage ans Sprachmodell (LS-19: immer eins)
         self.gehoert = 0
         self.scheitern_bei: str | None = None          # ein Text, der dieses Wort enthält, scheitert beim Sprechen
+        self.dienste: list[str] = []                   # welcher Dienst je Aufruf gefragt war
+        self.kann_laufend = True                       # False: ein Klangwerk, das laufenden Ton noch nicht kennt
+        self.stroeme: dict[str, bytes] = {}
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         if request.url.path == "/v1/chat/completions":          # Sprachmodell: übersetzt mit "DE: " davor
@@ -69,8 +84,11 @@ class ScheinLeitstelle:
         rest = m.group(2)
         if rest == "tts/voices":
             return httpx.Response(200, json={"speakers": ["serena", "aiden"], "languages": ["german", "english"]})
-        if rest in ("tts", "tts/clone"):
-            if rest == "tts":
+        if rest.endswith("/strom") and not self.kann_laufend:
+            return httpx.Response(404, json={"detail": "nicht da"})
+        if rest in ("tts", "tts/clone", "tts/strom", "tts/clone/strom"):
+            self.dienste.append(m.group(1))
+            if rest in ("tts", "tts/strom"):
                 daten = json.loads(request.content)
                 text, stimme = daten["text"], daten.get("voice", "(Vorgabe)")     # ohne Stimme die Vorgabe des Dienstes
             else:
@@ -80,9 +98,15 @@ class ScheinLeitstelle:
             self.aufrufe.append((stimme, text))
             if self.scheitern_bei and self.scheitern_bei in text:
                 return httpx.Response(422, json={"detail": "Sprechdienst lehnt ab"})
+            if rest.endswith("/strom"):
+                kennung = f"s{len(self.stroeme)}"
+                self.stroeme[kennung] = ton(max(0.4, len(text) / 15))
+                return httpx.Response(200, json={"strom": kennung, "sample_rate": 24000})
             name = f"t{len(self.dateien)}.wav"
             self.dateien[name] = ton(max(0.4, len(text) / 15))
             return httpx.Response(200, json={"filename": name, "sample_rate": 24000})
+        if rest.startswith("tts/strom/") and (roh := self.stroeme.pop(rest.rsplit("/", 1)[1], None)) is not None:
+            return httpx.Response(200, stream=Haeppchen(roh), headers={"content-type": "audio/wav"})
         if rest == "stt":                                       # Hören: der gesprochene Text, dessen Länge am besten passt
             self.gehoert += 1
             roh = request.content[request.content.index(b"RIFF"):]

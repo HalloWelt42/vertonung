@@ -13,10 +13,10 @@ import httpx
 import pytest
 
 from app.main import app_bauen
-from app.modell.sprechen import StromEnde, StromFehler, StromSatz
+from app.modell.sprechen import StromEnde, StromFehler, StromSatz, StromSatzende, StromStueck
 from app.saetze import saetze
 from app.teile import KeinRechtAufStimme
-from tests.schein import ADRESSE, ScheinLeitstelle, Weiche
+from tests.schein import ADRESSE, ScheinLeitstelle, Weiche, ton
 from tests.test_app import kellerwolke
 
 EINGABE = "Am 3. September  kostet es 13.439,16 €.\nDas ist z. B. viel!\n\nUm 14:30 Uhr geht es weiter."
@@ -143,3 +143,50 @@ async def test_abbruch_beendet_die_arbeit(umgebung):
     await asyncio.sleep(0.5)                                   # nichts läuft im Hintergrund weiter
     assert 1 <= len(schein.aufrufe) <= 2, schein.aufrufe
     assert not list((app.state.teile.arbeit).glob("sprechen-*"))   # Arbeitsordner weg
+
+
+def werte(ton: str) -> bytes:
+    with wave.open(io.BytesIO(base64.b64decode(ton))) as w:
+        assert (w.getframerate(), w.getnchannels(), w.getsampwidth()) == (24000, 1, 2)
+        return w.readframes(w.getnframes())
+
+
+async def test_laufender_ton(umgebung):
+    _, c, schein = umgebung
+    z = zeilen(await c.post("/api/v1/sprechen/strom", headers=SITZUNG, json={"text": EINGABE, "laufend": True}))
+    arten = [x["art"] for x in z]
+    assert arten[0] == "stueck" and arten[-1] == "ende" and arten.count("satzende") == 3 and "satz" not in arten
+    enden = [StromSatzende.model_validate(x) for x in z if x["art"] == "satzende"]
+    for e in enden:
+        teile = [StromStueck.model_validate(x) for x in z if x["art"] == "stueck" and x["nr"] == e.nr]
+        assert len(teile) > 1 and e.text == EINGABE[e.von_zeichen:e.bis_zeichen]
+        ganz = b"".join(werte(t.ton) for t in teile)
+        assert round(len(ganz) / 48) == e.dauer_ms and ganz == ton(max(0.4, len(e.gesprochen) / 15))[44:]   # kein Wert verloren
+    assert StromEnde.model_validate(z[-1]).dauer_ms == sum(e.dauer_ms for e in enden)
+    assert schein.dateien == {} and not any("clone" in d for d in schein.dienste)
+
+
+async def test_laufend_geht_nicht_dann_am_stueck(umgebung):
+    _, c, schein = umgebung
+    schein.kann_laufend = False
+    z = zeilen(await c.post("/api/v1/sprechen/strom", headers=SITZUNG, json={"text": "Erster Satz. Zweiter Satz.", "laufend": True}))
+    assert [x["art"] for x in z] == ["satz", "satz", "ende"] and [x["nr"] for x in z[:2]] == [0, 1]
+    schein.kann_laufend = True                               # anderes Tempo setzt erst die Tonarbeit um
+    z = zeilen(await c.post("/api/v1/sprechen/strom", headers=SITZUNG, json={"text": "Erster Satz.", "laufend": True, "tempo": 1.2}))
+    assert [x["art"] for x in z] == ["satz", "ende"] and schein.stroeme == {}
+
+
+async def test_klonstimme_laufend_nimmt_den_schnellen_dienst(tmp_path: Path):
+    from appkern.leitstelle import Leitstelle
+
+    from app.sprechen import Dienstnamen, Klonstimme, Sprechdienst
+    schein = ScheinLeitstelle()
+    async with httpx.AsyncClient(transport=Weiche(schein)) as http:
+        ls = Leitstelle(ADRESSE, "ls_probe", "Vertonung", client=http)
+        dienst = Sprechdienst(lambda: ls, lambda: Dienstnamen("fest", "klon", "klon-8bit"))
+        probe = tmp_path / "probe.wav"
+        probe.write_bytes(ton(1.0))
+        teile = [w async for w in dienst.laufend("Guten Tag.", Klonstimme(probe, "Text der Probe"), "de")]
+        assert len(b"".join(teile)) == 2 * int(24000 * len("Guten Tag.") / 15) and all(len(w) % 2 == 0 for w in teile)
+        await dienst.sprechen("Guten Tag.", Klonstimme(probe, "Text der Probe"), "de", 1.0, tmp_path / "ziel.wav")
+    assert schein.dienste == ["klon-8bit", "klon"]

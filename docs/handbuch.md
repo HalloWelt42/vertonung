@@ -23,7 +23,7 @@ stand: cf4a1e9
 
 Die Vertonung spricht Text für alle Apps: aus dem Katalog des Sprechdienstes (neun feste Stimmen) oder mit eigenen
 Klonstimmen aus einer Probe. Kurze Texte kommen über `/sprechen` sofort zurück, als Strom mit Vorpuffer zum
-Vorlesen; lange Texte laufen als Plan in Abschnitten und landen als MP3 (mono, 24 kHz) neben ihrer Quelle in der
+Vorlesen und für Gespräche als laufender Ton, der schon beim Rechnen erklingt; lange Texte laufen als Plan in Abschnitten und landen als MP3 (mono, 24 kHz) neben ihrer Quelle in der
 [[Kellerwolke]]. Zahlen, Geld, Datum und Abkürzungen schreibt sie fürs Sprechen aus. Private Stimmen bekommt eine App
 nur, wenn sie auf der Erlaubnisliste steht; der Server erzwingt das.
 

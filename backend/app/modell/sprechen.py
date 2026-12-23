@@ -1,5 +1,6 @@
 """Vertrag des Sofortsprechens: `POST /api/v1/sprechen` (ganze WAV) und `POST /api/v1/sprechen/strom` (Satz für Satz
-als NDJSON, je Zeile eine `StromZeile`, unterschieden am Feld `art`). Die Modelle stehen im Schema der App, ein Kunde
+als NDJSON, je Zeile eine `StromZeile`, unterschieden am Feld `art`). Je Satz kommt eine Zeile `satz` mit dem ganzen Ton;
+wünscht der Kunde laufenden Ton (`laufend`), kommen stattdessen Zeilen `stueck` und danach `satzende`. Die Modelle stehen im Schema der App, ein Kunde
 liest den Vertrag dort."""
 
 from __future__ import annotations
@@ -21,6 +22,9 @@ class SprechenAnfrage(BaseModel):
 
 class StromAnfrage(SprechenAnfrage):
     text: str = Field(min_length=1, max_length=8000)
+    laufend: bool = Field(False, description="Ton schon herausgeben, während der Satz noch gerechnet wird (Zeilen `stueck` und "
+                                             "`satzende`). Wo das nicht geht, etwa bei anderem Tempo als 1, kommt der Satz "
+                                             "wie sonst als Zeile `satz`.")
 
 
 class _Zeile(BaseModel):
@@ -39,6 +43,24 @@ class StromSatz(_Zeile):
     ton: str = Field(description="Base64 einer WAV, PCM 16 Bit, 24 kHz mono")
 
 
+class StromStueck(_Zeile):
+    """Ein Stück Ton eines Satzes, noch während er gerechnet wird; die Stücke schließen ohne Pause aneinander an."""
+    art: Literal["stueck"] = "stueck"
+    nr: int = Field(ge=0, description="Nummer des Satzes, zu dem das Stück gehört")
+    ton: str = Field(description="Base64 einer WAV, PCM 16 Bit, 24 kHz mono")
+
+
+class StromSatzende(_Zeile):
+    """Der Satz, dessen Stücke gerade kamen, ist ganz gesprochen."""
+    art: Literal["satzende"] = "satzende"
+    nr: int = Field(ge=0)
+    text: str = Field(description="Der Satz wie im Eingabetext: eingabe[von_zeichen:bis_zeichen]")
+    gesprochen: str
+    von_zeichen: int = Field(ge=0)
+    bis_zeichen: int = Field(ge=0)
+    dauer_ms: int = Field(ge=0)
+
+
 class StromEnde(_Zeile):
     """Letzte Zeile, wenn alles gesprochen ist."""
     art: Literal["ende"] = "ende"
@@ -52,4 +74,4 @@ class StromFehler(_Zeile):
     meldung: str
 
 
-StromZeile = Annotated[StromSatz | StromEnde | StromFehler, Field(discriminator="art")]
+StromZeile = Annotated[StromSatz | StromStueck | StromSatzende | StromEnde | StromFehler, Field(discriminator="art")]

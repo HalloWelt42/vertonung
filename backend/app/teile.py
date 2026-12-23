@@ -25,7 +25,7 @@ from .referenz import WortZeit
 from .einstellungen import NUR_EINZELN, AppEinstellungen
 from .modell.plan import StimmWahl
 from .modell.stimme import Stimme
-from .sprechen import Gewaehlt, Katalogstimme, KeineLeitstelle, Klonstimme, Sprechdienst, mit_modus
+from .sprechen import Dienstnamen, Gewaehlt, Katalogstimme, KeineLeitstelle, Klonstimme, Sprechdienst, mit_modus
 from .tempo import Sprechtempo
 from .verzeichnis import Verzeichnis
 from .werk.werk import Werk
@@ -82,6 +82,7 @@ class Teile(Begleiter):
         geruest.einstellungen.anbieten("uebersetzen_modell", geruest.leitstelle_angebot("uebersetzen"))
         geruest.einstellungen.anbieten("dienst_sprechen", geruest.leitstelle_angebot("stimme"))
         geruest.einstellungen.anbieten("dienst_klonen", geruest.leitstelle_angebot("stimme_klonen"))
+        geruest.einstellungen.anbieten("dienst_klonen_laufend", geruest.leitstelle_angebot("stimme_klonen"))
         geruest.einstellungen.anbieten("dienst_hoeren", geruest.leitstelle_angebot("hoeren"))
         geruest.einstellungen.anbieten("dienst_ton", geruest.leitstelle_angebot("ton"))
         geruest.einstellungen.anbieten("stimme_vorgabe", self.katalog_angebot)
@@ -90,7 +91,7 @@ class Teile(Begleiter):
         geruest.einstellungen.anbieten("transkription_app", geruest.kellerwolke_apps_angebot())
         self.ton = TonDienst(lambda: geruest.leitstelle, lambda: e().dienst_ton)     # Tonarbeit nur auf dem Mac
         self._fristen: asyncio.Task | None = None
-        self.dienst = Sprechdienst(lambda: geruest.leitstelle, lambda: (e().dienst_sprechen, e().dienst_klonen))
+        self.dienst = Sprechdienst(lambda: geruest.leitstelle, lambda: Dienstnamen(e().dienst_sprechen, e().dienst_klonen, e().dienst_klonen_laufend))
 
     async def starten(self) -> None:
         await self.verzeichnis.einrichten()
