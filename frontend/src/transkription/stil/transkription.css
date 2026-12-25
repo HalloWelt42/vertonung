@@ -1,0 +1,243 @@
+/* Die ausführlichen Ansichten eines Textes (Beiträge, Wörter, Sprecher, Korrektur, Fassungen), aus der früheren
+   Transkription übernommen (HELF-657). Farben und Größen aus der Schale; Sprecherfarben fest je Kennung. */
+
+/* ----- Aufnahmen und Listen ----- */
+.ordnerwahl { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 12px; border-radius: var(--r2);
+              background: var(--flaeche); border: 1px solid var(--rand); font-size: var(--klein); }
+.treffer { margin: 6px 0 0 58px; display: flex; flex-direction: column; gap: 4px; }
+.treffer div { font-size: var(--klein); color: var(--text-2); }
+.treffer .zeit { font-variant-numeric: tabular-nums; color: var(--akzent); margin-right: 8px; }
+.treffer mark { background: var(--warn-weich); color: var(--text); border-radius: 3px; }
+mark.fund { background: var(--warn-weich); color: inherit; border-radius: 3px; }
+/* Suche im Text eines Transkripts: Zahl der Treffer im Suchfeld, Knopf zum nächsten */
+.treffer-stand { font-size: var(--klein); color: var(--text-3); white-space: nowrap; }
+.treffer-stand.keiner { color: var(--warn); }
+.knopf.treffer-knopf { height: auto; padding: 0 2px; }
+
+/* ----- Transkript: ein Beitrag ist ein Segment der Datei (Zeit, Sprecher, Text mit Wörtern) ----- */
+.text-flaeche { max-width: 980px; }
+.text-flaeche.breit { max-width: none; }
+.beitrag { display: grid; grid-template-columns: 70px 150px minmax(0, 1fr); gap: 14px; padding: 10px 12px; border-radius: var(--r2); }
+.beitrag + .beitrag { margin-top: 2px; }
+.beitrag .zeit { font-variant-numeric: tabular-nums; font-size: var(--klein); color: var(--text-3); padding-top: 3px; cursor: pointer; }
+.beitrag.jetzt { background: var(--flaeche); box-shadow: var(--schatten); }
+.beitrag .text { line-height: 1.65; }
+.wort.jetzt { background: var(--akzent); color: var(--auf-farbe); border-radius: 3px; }
+/* im dunklen Modus ist der Akzent hell: dunkle Schrift darauf (etwa 8:1 statt 2,5:1 mit Weiß) */
+:root[data-theme="dunkel"] .wort.jetzt { color: var(--hg); }
+.wort.gehoert { color: var(--text); }
+.beitrag.jetzt .wort:not(.gehoert):not(.jetzt) { color: var(--text-2); }
+.marker-zeile { display: flex; align-items: center; gap: 10px; margin: 8px 0 8px 84px; font-size: var(--klein); color: var(--warn); }
+.marker-zeile::after { content: ""; flex: 1; height: 1px; background: var(--warn-weich); }
+/* Weiter aufnehmen (HELF-154): am Ende des Transkripts, nach dem Beenden einer Aufnahme und an jeder Aufnahme; das Mikrofon
+   rot wie der Aufnahmeknopf */
+.weiter-knopf i { color: var(--gefahr); }
+.mobil .weiter-knopf { width: 100%; height: 50px; justify-content: center; font-weight: 600; margin-bottom: 12px; }
+.mehr-aktionen { padding: 10px 12px 0; flex-wrap: wrap; }
+/* im Kopf des Transkripts: unter 1280 Pixel nur die Symbole (der Titel behält seinen Platz) */
+@media (max-width: 1279px) { .seiten-kopf .kopf-text { display: none; } }
+
+/* Bearbeiten: ein offener Beitrag (Sprecher, Text, Beginn und Ende, Werkzeuge); am Telefon untereinander */
+.beitrag.bearbeiten { background: var(--flaeche-2); align-items: start; }
+.beitrag .feld-text { border: 1px solid var(--rand); border-radius: var(--r2); padding: 8px 10px; background: var(--flaeche-2); line-height: 1.6; }
+.beitrag .werkzeuge, .beitrag .b-zeiten { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; align-items: center; }
+.beitrag .b-inhalt { min-width: 0; }
+.beitrag .werkzeuge .b-schliessen { margin-left: auto; }
+.b-zeit { display: inline-flex; gap: 6px; align-items: center; }
+.b-zeiten .zeit-feld { height: 32px; width: 130px; gap: 6px; font-size: var(--klein); color: var(--text-2); }
+.b-zeiten .zeit-feld input { font-variant-numeric: tabular-nums; min-width: 0; }
+.mobil .beitrag.bearbeiten { display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 12px; }
+.mobil .beitrag.bearbeiten .zeit { align-self: flex-start; }
+.mobil .beitrag.bearbeiten .b-zeit { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); }
+.mobil .beitrag.bearbeiten .b-zeiten .zeit-feld { width: auto; height: 44px; }
+.mobil .beitrag.bearbeiten .b-zeiten .knopf { justify-content: center; min-height: 44px; white-space: normal; line-height: 1.2; }
+.mobil .beitrag.bearbeiten .werkzeuge .knopf { min-height: 40px; }
+.beitrag.waehlbar, .t-beitrag.waehlbar { cursor: pointer; }
+.beitrag.waehlbar:hover { background: var(--flaeche); }
+.t-beitrag.geaendert .wer::after { content: ""; width: 7px; height: 7px; border-radius: 4px; background: var(--akzent); }
+
+/* Bearbeitungsleiste: fest oben über dem Text, solange bearbeitet wird */
+.bearbeitungsleiste { position: sticky; top: 0; z-index: 3; display: flex; flex-direction: column; gap: 8px; padding: 12px 14px;
+  margin-bottom: 12px; background: var(--flaeche); border-radius: var(--r2); box-shadow: var(--schatten); }
+.bearbeitungsleiste .bl-zeile { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.bearbeitungsleiste .bl-titel { font-weight: 600; color: var(--akzent); }
+.bearbeitungsleiste .bl-stand { color: var(--text-2); }
+.bearbeitungsleiste .bl-stand.offen { color: var(--text); font-weight: 600; }
+.bearbeitungsleiste .bl-knoepfe { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+.bearbeitungsleiste .bl-was { color: var(--text-2); font-size: var(--klein); min-width: 170px; }
+.bearbeitungsleiste .bl-anhalten { margin-top: 0; align-items: flex-start; }
+.bearbeitungsleiste .bl-anhalten b { color: var(--text); font-weight: 600; }
+.bearbeitungsleiste .bl-erklaerung { color: var(--text-3); }
+.bearbeitungsleiste .bl-anleitung { margin: 0; font-size: var(--klein); color: var(--text-3); }
+.mobil .bearbeitungsleiste { padding: 10px 12px; }
+.mobil .bearbeitungsleiste .bl-knoepfe { margin-left: 0; width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.mobil .bearbeitungsleiste .bl-knoepfe .knopf { justify-content: center; min-height: 44px; }
+.text-suche { min-width: 180px; }
+.text-suche.mobil-suche { flex: 1; min-width: 0; }
+.sprecherwahl { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 15px; border: 1px solid var(--rand);
+                background: var(--flaeche); font-size: var(--klein); }
+
+/* KI-Korrektur */
+.vorschlag { margin: 4px 0 4px 247px; padding: 10px 12px; border-radius: var(--r2); background: var(--akzent-weich); }
+.vorschlag .kopfzeile { display: flex; align-items: center; gap: 10px; font-size: var(--klein); color: var(--text-2); margin-bottom: 6px; }
+.vorschlag del { background: var(--gefahr-weich); color: var(--gefahr); text-decoration: line-through; border-radius: 3px; padding: 0 2px; }
+.vorschlag ins { background: var(--gut-weich); color: var(--gut); text-decoration: none; border-radius: 3px; padding: 0 2px; }
+.vorschlag .aktionen { margin-left: auto; display: flex; gap: 6px; }
+
+/* Leiste rechts */
+/* Gruppen der Leiste: gleich, ob sie rechts in der Seitenleiste stehen oder am Telefon in der Karte unter "Mehr" */
+.sprecher-zeile { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; align-items: center; padding: 6px 0; }
+.sprecher-zeile .anteil { font-size: var(--marke); color: var(--text-3); }
+.sprecher-zeile .vorschlag-chip { grid-column: 1 / -1; font-size: var(--klein); color: var(--text-2); display: flex; gap: 8px; align-items: center;
+                                   background: var(--flaeche-2); border-radius: var(--r2); padding: 6px 10px; }
+
+/* Sprecherprofile */
+.profil { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 14px 16px;
+          background: var(--flaeche); border-radius: var(--r3); box-shadow: var(--schatten); margin-bottom: 8px; }
+.profil .bild { width: 48px; height: 48px; border-radius: 24px; display: grid; place-items: center; color: var(--auf-farbe); font-weight: 600; font-size: calc(var(--gross) + 3px); }
+.profil > div { min-width: 0; }
+.profil .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.profil .unter { font-size: var(--klein); color: var(--text-3); margin-top: 2px; }
+.profil.gewaehlt { background: var(--akzent-weich); }
+
+/* ----- Telefon ----- */
+:is(.mobil, .vergleich) .t-beitrag { padding: 10px 12px; border-radius: 12px; }
+:is(.mobil, .vergleich) .t-beitrag + .t-beitrag { border-top: 1px solid var(--rand); }
+:is(.mobil, .vergleich) .t-beitrag .wer { display: flex; align-items: center; gap: 8px; font-size: var(--klein); font-weight: 600; }
+:is(.mobil, .vergleich) .t-beitrag .wer .zeit { margin-left: auto; font-weight: 400; color: var(--text-3); font-variant-numeric: tabular-nums; }
+:is(.mobil, .vergleich) .t-beitrag .text { line-height: 1.6; margin-top: 4px; }
+/* der laufende Beitrag bekommt nur den Grund; der Text bleibt bündig mit den anderen */
+:is(.mobil, .vergleich) .t-beitrag.jetzt { background: var(--flaeche); border-top-color: transparent; }
+:is(.mobil, .vergleich) .t-beitrag.jetzt + .t-beitrag { border-top-color: transparent; }
+.seiten-kopf h1.titel-lang { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.beitrag .zeit, .t-beitrag .zeit { border: 0; background: transparent; font: inherit; font-variant-numeric: tabular-nums;
+                                   font-size: var(--klein); color: var(--text-3); text-align: left; cursor: pointer; padding: 3px 0 0; }
+.t-beitrag .wer .zeit { margin-left: auto; padding: 0; }
+.beitrag { cursor: default; }
+.beitrag.geaendert .zeit::after { content: ""; display: inline-block; width: 7px; height: 7px; margin-left: 6px; border-radius: 4px;
+  background: var(--akzent); vertical-align: middle; }
+.wort { cursor: pointer; border-radius: 4px; }
+.wort:hover { background: var(--akzent-weich); }
+.beitrag mark, .t-beitrag mark { background: var(--warn-weich); color: var(--text); border-radius: 3px; }
+.feld-text { width: 100%; font: inherit; color: var(--text); resize: vertical; min-height: 70px; }
+.werkzeuge .eingabe { height: 32px; font-size: var(--klein); }
+/* ----- Leiste des Transkripts (nach Entwurf) ----- */
+/* am Telefon sind auch stille Knöpfe als Knopf erkennbar und groß genug zum Tippen (in der Leiste: Bausteine) */
+.mobil .t-karte .knopf.still, .mobil .t-loeschen .knopf.still {
+  background: var(--flaeche-2); min-height: 40px; }
+.leiste .beschriftung { font-size: var(--klein); color: var(--text-2); }
+.sprecher-zeile .eingabe.klein-eingabe { height: 36px; gap: 8px; }
+.lauf-zeile { margin: 8px 0 0; font-size: var(--klein); color: var(--akzent); }
+.hilfe-zeile { margin: 8px 0 0; font-size: var(--klein); color: var(--text-3); }
+.hinweis-zeile { font-size: var(--klein); color: var(--text-2); }
+.hinweis-zeile i { color: var(--akzent); }
+.leer-zeile { margin: 2px 0 6px; font-size: var(--klein); color: var(--text-3); }
+.liste-klein .marker-eintrag { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; align-items: center; }
+.marker-eintrag .zeit { border: 0; background: none; padding: 0; font: inherit; font-variant-numeric: tabular-nums; color: var(--text-3); cursor: pointer; text-align: left; }
+.marker-eintrag .weg { border: 0; background: none; color: var(--text-3); cursor: pointer; padding: 2px 4px; opacity: 0; }
+.marker-eintrag:hover .weg, .marker-eintrag .weg:focus-visible { opacity: 1; }
+.marker-titel { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vorlagen { display: flex; flex-direction: column; gap: 6px; }
+.vorlage { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; padding: 10px 12px; border-radius: var(--r2);
+           border: 1px solid var(--rand); background: var(--flaeche); font: inherit; color: var(--text); cursor: pointer; }
+.vorlage:hover { border-color: var(--akzent); }
+.vorlage span { font-size: var(--klein); color: var(--text-3); }
+.versionen { display: flex; flex-direction: column; gap: 6px; margin-bottom: 6px; }
+.version-zeile { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 8px; align-items: baseline; font-size: var(--klein); }
+.version-zeile .zeit { font-variant-numeric: tabular-nums; color: var(--text-3); }
+.version-text { color: var(--text); }
+.version-text b { font-weight: 600; }
+
+/* ----- Breiten (Seite mit Leiste: Appkern bausteine.css) ----- */
+@media (max-width: 999px) {
+  .beitrag { grid-template-columns: 56px 120px minmax(0, 1fr); gap: 10px; }
+  .vorschlag { margin-left: 0; }
+}
+
+/* Sprecher zuordnen (Bearbeitungsleiste): Sprecher als Knöpfe mit Ziffer als Taste, gewählte Beiträge markiert */
+.sprecher-knopf { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px; border: 1px solid var(--rand);
+  border-radius: var(--r2); background: var(--flaeche-2); color: var(--text); font: inherit; cursor: pointer; }
+.sprecher-knopf:hover { border-color: var(--akzent); }
+.sprecher-knopf .punkt { width: 10px; height: 10px; border-radius: 5px; }
+kbd.taste { font-family: var(--schrift-code); font-size: var(--marke); color: var(--text-2); border: 1px solid var(--rand);
+  border-radius: var(--r1); padding: 0 5px; line-height: 18px; background: var(--flaeche); }
+.beitrag.gewaehlt, .beitrag.gewaehlt:hover { background: var(--akzent-weich); }
+.sprecher-knopf:disabled { opacity: 0.55; cursor: default; }
+.sprecher-knopf:disabled:hover { border-color: var(--rand); }
+.sprecher-zeile .aktionen { display: flex; gap: 2px; }
+.sprecher-zeile .aktionen .rund { width: 30px; height: 30px; }
+
+/* Aufnahme ohne Transkript: an der Stelle des Textes */
+.ohne-text { max-width: 980px; padding: 22px; background: var(--flaeche); border-radius: var(--r3); box-shadow: var(--schatten); }
+.ohne-text h2 { margin: 0 0 6px; font-size: 1.15em; }
+.ohne-text p { margin: 0 0 14px; color: var(--text-2); }
+/* Mitlesen beim Transkribieren: Lage und Schätzung, Stecknadel fürs Mitrollen, der Text bis jetzt im eigenen Rollfeld */
+.mitlesen-kopf { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.mitlesen-lage { flex: 1; min-width: 0; color: var(--text-2); }
+.mitlesen-lage b { color: var(--text); font-weight: 600; }
+.knopf.mitlesen-nadel.aktiv { color: var(--akzent); }
+.mitlesen-unter { margin: 6px 0 10px; font-size: var(--klein); color: var(--text-3); }
+.mitlesen-text { max-height: 52vh; overflow-y: auto; padding-right: 6px; }
+.ohne-text .mitlesen-text p { margin: 0 0 10px; color: var(--text); line-height: 1.65; }
+.mitlesen-text .zeit { border: 0; background: none; padding: 0; margin-right: 10px; font-variant-numeric: tabular-nums;
+                       font-size: var(--klein); color: var(--text-3); cursor: pointer; }
+.mitlesen-text .zeit:hover { color: var(--akzent); }
+.mobil .mitlesen-text { max-height: 40vh; }
+/* Aufnahme am Telefon (1b): großer Knopf zum Transkribieren, Marker als Karte, Papierkorb darunter */
+.mobil .t-breit { width: 100%; height: 48px; justify-content: center; margin: 10px 0 16px; }
+.mobil .t-karte { padding: 10px 14px; }
+.mobil .t-loeschen { margin: 16px 0 8px; }
+.mobil .t-loeschen > .knopf { width: 100%; justify-content: center; min-height: 44px; }
+.eingabe .zeit-marke { font-variant-numeric: tabular-nums; font-size: var(--marke); color: var(--text-3); flex: none; }
+
+/* Vorschlag fürs Wörterbuch in der Bearbeitungsleiste: Wörter einzeln an- und abwählbar */
+.bearbeitungsleiste .bl-woerter { padding: 8px 10px; border-radius: var(--r2); background: var(--akzent-weich); }
+.wort-wahl { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 10px; border: 1px solid var(--rand);
+  border-radius: var(--r2); background: var(--flaeche); color: var(--text-2); font: inherit; cursor: pointer; }
+.wort-wahl.an { color: var(--text); border-color: var(--akzent); }
+.wort-wahl.an i { color: var(--akzent); }
+
+/* Fachwörter-Wörterbuch */
+.wb-erklaerung { margin: 0 0 14px; color: var(--text-2); max-width: 760px; }
+.wb-eingabe { margin-bottom: 14px; }
+.wb-feld { flex: 1; min-width: 0; max-width: 520px; }
+.wb-suche { min-width: 200px; }
+.wb-woerter { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.wb-wort { display: inline-flex; align-items: center; gap: 4px; height: 36px; padding: 0 4px 0 12px; border-radius: var(--r2);
+  background: var(--flaeche); }
+.wb-weg { border: 0; background: transparent; color: var(--text-3); cursor: pointer; width: 30px; height: 30px; border-radius: var(--r1); }
+.wb-weg:hover { color: var(--gefahr); }
+.wb-mobil { padding: 4px 0 16px; }
+.mobil .wb-mobil .knopfzeile { flex-wrap: nowrap; }
+
+/* ----- Fassungen je Hördienst und Vergleich (HELF-79) ----- */
+.fassungs-reiter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+.fassungs-reiter .chip { max-width: 100%; min-height: 36px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fassung-hinweis { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 12px; font-size: var(--klein);
+                   color: var(--text-2); }
+.fassung-hinweis .knopf { margin-left: auto; }
+.mobil .fassung-hinweis .knopf { margin-left: 0; }
+.vergleich { --v-links: var(--akzent); --v-rechts: var(--info); }
+.v-kopf { position: sticky; top: 0; z-index: 2; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px;
+          padding: 8px 0 10px; background: var(--hg); }
+.vergleich.mobil .v-kopf { grid-template-columns: minmax(0, 1fr); gap: 8px; top: 0; }
+.v-wahl { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.v-wahl .v-mitlesen { display: flex; align-items: center; gap: 8px; margin-left: auto; font-size: var(--klein); color: var(--text-2);
+                      white-space: nowrap; }
+.v-marke { flex: none; width: 10px; height: 10px; border-radius: 5px; background: var(--v-links); }
+.rechts .v-marke { background: var(--v-rechts); }
+/* Abweichungen zwischen zwei Fassungen: andere Wörter kräftig, nur Schreibweise schwach, die gewählte Stelle umrandet */
+.v-abw { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: var(--klein); color: var(--text-2); }
+.v-abw .v-mitlesen { margin-left: 0; }
+.v-abw .v-zahl b { color: var(--text); font-weight: 600; }
+.abw-stark { background: var(--warn-weich); color: var(--text); border-radius: 3px; }
+.abw-schwach { text-decoration: underline dotted var(--text-3); text-underline-offset: 3px; }
+.abw-gewaehlt { background: var(--warn); color: var(--hg); }
+.v-zeile { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+.v-zeile + .v-zeile { border-top: 1px solid var(--rand); }
+.v-zelle { min-width: 0; padding: 4px 0; }
+.vergleich.mobil .v-zeile { grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 6px 0; }
+.vergleich.mobil .v-zelle.leer { display: none; }
+.v-name { display: flex; align-items: center; gap: 6px; font-size: var(--klein); color: var(--text-3); padding: 2px 12px 0; }
+.ausschnitt-zeit { width: 84px; }

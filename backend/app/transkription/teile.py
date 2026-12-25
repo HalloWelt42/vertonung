@@ -3,14 +3,19 @@ Schnittstelle bekommen dieses eine Objekt statt vieler einzelner Abhängigkeiten
 
 from __future__ import annotations
 
+import asyncio
+import logging
+from collections.abc import Coroutine
 from pathlib import Path
 from uuid import UUID
 
 from appkern.app import Begleiter, Geruest
 
+from .ablage import orte
 from .ablage.profile import Sprecherprofile
 from .ablage.woerterbuch import Fachwoerter
-from appkern.kellerwolke import Kellerwolke, Knoten
+from appkern.kellerwolke import Kellerwolke, KellerwolkeFehler, Knoten
+from appkern.leitstelle import LeitstellenFehler
 
 from .ablage.transkripte import Transkripte, zugang
 from .abgleich import Abgleich
@@ -23,14 +28,17 @@ from .modell.transkript import Transkript
 from .modell.woerterbuch import hinweis
 from .sprechererkennung import Schwellen
 from .suchindex import Suchindex
-from appkern.ton import Abspielfassungen, TonDienst
+from appkern.ton import Abspielfassungen, TonDienst, TonFehler
 from .vorschlaege import Vorschlaege
+
+log = logging.getLogger("vertonung")
 
 
 class Teile(Begleiter):
     def __init__(self, geruest: Geruest[TranskriptionsEinstellungen], ausgenommen: tuple[str, ...] = ()) -> None:
         """`ausgenommen`: Ordner im Zweig, die nicht ins Verzeichnis gehören (siehe `Transkripte`)."""
         self.geruest = geruest
+        self._nebenbei: set[asyncio.Task] = set()
         self.transkripte = Transkripte(lambda: geruest.kellerwolke, ausgenommen)
         self.profile = Sprecherprofile(lambda: geruest.kellerwolke)
         self.woerterbuch = Fachwoerter(lambda: geruest.kellerwolke)
@@ -58,6 +66,23 @@ class Teile(Begleiter):
         Zugang mit ihrem Recht: genau diese Datei und ihre Begleiter, solange die Anfrage offen ist."""
         kw = zugang(lambda: self.geruest.kellerwolke)
         return kw.mit_anfrage(anfrage) if anfrage else kw
+
+    async def dauer_merken(self, quelle: Knoten) -> None:
+        """Die Dauer steht an der Aufnahme (Liste der Notizen), gelesen aus der Abspielfassung; der Kopf einer Aufnahme
+        aus dem Browser nennt sie nicht. Ohne Tondienst kommt sie beim nächsten Öffnen."""
+        if quelle.felder.get(orte.FELD_DAUER) is not None:
+            return
+        try:
+            dauer = await self.ton.dauer(await self.abspielen.holen(quelle, self.zugang()), titel="Dauer", prioritaet="hintergrund")
+            await self.zugang().felder_setzen(quelle.id, {orte.FELD_DAUER: round(dauer, 1)})
+        except (KellerwolkeFehler, LeitstellenFehler, TonFehler) as f:
+            log.info("Dauer von %s noch offen: %s", quelle.name, f)
+
+    def nebenbei(self, arbeit: Coroutine) -> None:
+        """Kleine Arbeit nach der Antwort, ohne Auftrag; beim Beenden der App darf sie verloren gehen."""
+        lauf = asyncio.create_task(arbeit)
+        self._nebenbei.add(lauf)
+        lauf.add_done_callback(self._nebenbei.discard)
 
     def transkripte_fuer(self, anfrage: UUID | None = None) -> Transkripte:
         return self.transkripte.fuer(self.zugang(anfrage)) if anfrage else self.transkripte

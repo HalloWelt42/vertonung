@@ -4,6 +4,7 @@ Ton. Aufträge und Schnittstelle bekommen dieses eine Objekt statt vieler einzel
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import logging
 import shutil
 
@@ -63,6 +64,7 @@ class KeinRechtAufStimme(Exception):
 
 FRISTEN_TAKT_S = 3600
 VORGABE = "Vorgabe des Sprechdienstes"
+PROBESATZ = "Guten Tag, so klinge ich, wenn ich dir etwas vorlese."      # Hörprobe der Katalogstimmen
 
 
 def _freigabe_app(o: Option) -> Option:
@@ -92,6 +94,7 @@ class Teile(Begleiter):
         geruest.einstellungen.anbieten("private_stimmen_fuer", self.freigabe_angebot)
         self.ton = TonDienst(lambda: geruest.leitstelle, lambda: e().dienst_ton)     # Tonarbeit nur auf dem Mac
         self.transkription = Transkription(geruest, ausgenommen=(orte.DIENST,))
+        self._probesperren: dict[str, asyncio.Lock] = {}
         self._fristen: asyncio.Task | None = None
         self._zahlen: asyncio.Task | None = None
         self.dienst = Sprechdienst(lambda: geruest.leitstelle, lambda: Dienstnamen(e().dienst_sprechen, e().dienst_klonen, e().dienst_klonen_laufend))
@@ -107,6 +110,18 @@ class Teile(Begleiter):
         for lauf in (self._fristen, self._zahlen):
             if lauf:
                 lauf.cancel()
+
+    async def katalogprobe(self, name: str) -> Path:
+        """Hörprobe einer Katalogstimme: einmal gesprochen, danach liegt sie hier. Ein anderer Sprechdienst spricht neu."""
+        kennung = hashlib.sha256(f"{self.einstellungen.dienst_sprechen}/{name}/{PROBESATZ}".encode()).hexdigest()[:32]
+        ziel = self.geruest.daten / "katalogproben" / f"{kennung}.wav"
+        async with self._probesperren.setdefault(kennung, asyncio.Lock()):
+            if not ziel.is_file():
+                ziel.parent.mkdir(parents=True, exist_ok=True)
+                neu = ziel.with_suffix(".neu")
+                await self.dienst.sprechen(PROBESATZ, Katalogstimme(name), "de", 1.0, neu, titel=f"Hörprobe {name}")
+                neu.replace(ziel)
+        return ziel
 
     async def dienst_wegraeumen(self, a: Ablage) -> None:
         """Aufnahme eines Dienstauftrags samt Begleitern (Transkript, Plan, Ergebnis) in den Papierkorb der Kellerwolke,

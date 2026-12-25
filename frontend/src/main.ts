@@ -1,11 +1,12 @@
 import "appkern-oberflaeche/stil.css";
 import "appkern-oberflaeche/werkheft.css";
+import "./transkription/stil/transkription.css";
 import "./stil/vertonung.css";
-import { aufnahmeEinrichten } from "appkern-oberflaeche";
+import "./stil/notizen.css";
 import { mount } from "svelte";
 import App from "./App.svelte";
+import { mikrofonFuer } from "./lib/mikrofon.svelte";
 
-// Proben aufnehmen im Browser: eigener Gerätespeicher, ohne Live-Mitschrift
-aufnahmeEinrichten({ app: "vertonung", hoeren: null, name: "Probe" });
+mikrofonFuer("notiz");
 
 mount(App, { target: document.getElementById("app")! });

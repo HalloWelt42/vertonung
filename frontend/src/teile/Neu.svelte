@@ -29,7 +29,7 @@
   let fehler = $state("");
   let legtAn = $state(false);
   let ohneText = $state<string | null>(null);      // Aufnahme ohne Transkript: ihre Kennung
-  let transkribiert = $state(false);               // an die Transkription weitergegeben, wartet auf das Transkript
+  let transkribiert = $state(false);               // der Auftrag läuft, wartet auf das Transkript
   let warteTakt: ReturnType<typeof setInterval> | undefined;
   let kette = $state<WahlSeite["kette"]>([]);
 
@@ -167,7 +167,7 @@
     <div class="wh-blatt vt-schreiben">
       {#if art === "zeitgenau"}
         {#if ohneText}
-          <p><b>{transkribiert ? "Das Transkript entsteht." : "Zu dieser Aufnahme fehlt das Transkript."}</b><br />{transkribiert ? "Sobald es neben der Aufnahme liegt, geht es hier weiter." : `Die Transkription kann es anlegen, gesprochen wird ${SPRACHEN[ausgang]}.`}</p>
+          <p><b>{transkribiert ? "Das Transkript entsteht." : "Zu dieser Aufnahme fehlt das Transkript."}</b><br />{transkribiert ? "Sobald es neben der Aufnahme liegt, geht es hier weiter." : `Es lässt sich hier anlegen, gesprochen wird ${SPRACHEN[ausgang]}.`}</p>
           {#if transkribiert}<p class="wh-leise"><i class="fa-solid fa-circle-notch fa-spin"></i></p>{:else}<button class="wh-taste an" onclick={transkribierenLassen}><i class="fa-solid fa-closed-captioning"></i>Transkribieren</button>{/if}
         {:else if vorschau}
           <p><b>{vorschau.name}</b><br />{vorschau.textquelle ?? "Transkript"}</p>

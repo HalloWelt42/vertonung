@@ -75,7 +75,10 @@ def router(teile: Teile) -> APIRouter:
         quelle = await kw.knoten(knoten_id)
         if orte.art_der_aufnahme(quelle) is None:
             raise HTTPException(422, f"{quelle.name} ist keine Ton- oder Videodatei")
-        return await teile.abspielen.wellenform(quelle, kw)
+        werte = await teile.abspielen.wellenform(quelle, kw)
+        if anfrage is None:
+            teile.nebenbei(teile.dauer_merken(quelle))
+        return werte
 
     @r.get("/inhalt/transkripte/{transkript_id}/export", dependencies=[g.lesen])
     async def herunterladen(transkript_id: UUID, format: Format = Query("txt"), anfrage: UUID | None = None) -> Response:

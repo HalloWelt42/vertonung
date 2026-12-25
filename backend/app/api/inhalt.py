@@ -19,6 +19,12 @@ def router(teile: Teile) -> APIRouter:
     g = teile.geruest
     r = APIRouter(prefix="/api/v1/inhalt", tags=["inhalt"])
 
+    @r.get("/stimmen/katalog/{name}/probe")
+    async def katalogprobe(name: str, konto: Konto = g.lesen) -> FileResponse:
+        if name not in await teile.dienst.katalog():
+            raise HTTPException(404, "Diese Stimme gibt es im Katalog nicht")
+        return FileResponse(await teile.katalogprobe(name), media_type="audio/wav")
+
     @r.get("/stimmen/{stimme_id}/probe")
     async def probe(stimme_id: UUID, request: Request, konto: Konto = g.lesen) -> Response:
         s = await teile.stimmen.lesen(stimme_id)

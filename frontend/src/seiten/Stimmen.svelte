@@ -3,8 +3,9 @@
   // Adresse sagt, was zu sehen ist: stimmen/<bereich>[/<stimme>]. Neu aus einer Datei oder mit dem Rekorder. Private
   // Stimmen gehören Menschen aus dem Umfeld: nur für erlaubte Apps, nie für Öffentliches.
   import { onMount, type Snippet } from "svelte";
-  import { aufnahme, aufnehmen, einzelton, gehe, geraet, navigation, Rekorder, Suchfeld, Tafel, zurueck, type NachDerAufnahme } from "appkern-oberflaeche";
+  import { aufnahme, einzelton, gehe, geraet, navigation, Rekorder, Suchfeld, Tafel, zurueck, type NachDerAufnahme } from "appkern-oberflaeche";
   import * as api from "../lib/api";
+  import { aufnehmenFuer, belegt, belegtFuer, mikrofonFuer } from "../lib/mikrofon.svelte";
   import { sekunden, SPRACHEN, type Stimme, type StimmBereich } from "../lib/typen";
   import { stimmenLaden, stimmenListe } from "../lib/stimmen.svelte";
   import { telefonkopf } from "../lib/telefonkopf.svelte";
@@ -24,10 +25,10 @@
   const liste = $derived(stimmenListe[bereich]);
   const sichtbar = $derived(liste.filter((s) => s.name.toLowerCase().includes(suche.trim().toLowerCase())));
   const gewaehlt = $derived(liste.find((s) => s.id === teile[1]) ?? (geraet.mobil ? null : sichtbar[0] ?? null));
-  const nimmtAuf = $derived(aufnahme.laeuft || !!aufnahme.danach);
+  const nimmtAuf = $derived(belegtFuer("probe"));
   const spielt = $derived(einzelton.kennung?.startsWith("probe:") ? einzelton.kennung.slice(6) : null);
 
-  onMount(() => void stimmenLaden());
+  onMount(() => { mikrofonFuer("probe"); void stimmenLaden(); });
   $effect(() => { if (geraet.mobil && gewaehlt) navigation.titel = gewaehlt.name; });
   telefonkopf(() => kopf);
 
@@ -90,7 +91,7 @@
 {#snippet suchtaste()}<button class={["wh-taste quadrat", { an: sucht }]} title="Suchen" aria-label="Suchen" aria-pressed={sucht} onclick={suchen}><i class="fa-solid fa-magnifying-glass"></i></button>{/snippet}
 {#snippet neutasten()}
   {#if bereich !== "katalog"}
-    <button class="wh-taste" title="Probe aufnehmen" disabled={nimmtAuf} onclick={() => { neuOffen = false; void aufnehmen(); }}><i class="fa-solid fa-microphone"></i>Aufnehmen</button>
+    <button class="wh-taste" title={belegt() ? "Es läuft schon eine Aufnahme" : "Probe aufnehmen"} disabled={belegt()} onclick={() => { neuOffen = false; void aufnehmenFuer("probe"); }}><i class="fa-solid fa-microphone"></i>Aufnehmen</button>
     <button class="wh-taste" title="Probe hochladen" onclick={() => { neuOffen = false; datei?.click(); }}><i class="fa-solid fa-upload"></i>Hochladen</button>
   {/if}
 {/snippet}

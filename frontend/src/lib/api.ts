@@ -1,5 +1,6 @@
 // Aufrufe der Schnittstelle der Vertonung (über `hole` der Schale: Anmeldung, Fehler, Verbindungsstand).
 import { abfrage, hochladen, hole, json, type Auftrag } from "appkern-oberflaeche";
+import type { Notiz, Notizfilter, NotizenSeite } from "./notiztypen";
 import type { Bereich, Plan, PlanAnlegen, PlanAntwort, Quellvorschau, Stimme, StimmAngaben, StimmBereich, Verzeichnis } from "./typen";
 
 // Eine Datei aus der Kellerwolke (über eine Anfrage geöffnet): jeder Aufruf nennt die Anfrage.
@@ -16,6 +17,7 @@ export const stimmeLoeschen = (id: string) => hole<void>(`/stimmen/${id}`, { met
 export const stimmeHochladen = (daten: Blob, name: string, bereich: Bereich, endung: string, referenztext = "") =>
   hochladen<Stimme>(`/api/v1/stimmen${abfrage({ name, bereich, endung, referenztext })}`, daten, name);
 export const probeAdresse = (id: string) => `/api/v1/inhalt/stimmen/${id}/probe`;
+export const katalogprobeAdresse = (name: string) => `/api/v1/inhalt/stimmen/katalog/${encodeURIComponent(name)}/probe`;
 
 // --- Pläne ------------------------------------------------------------------------------------------------------
 
@@ -39,12 +41,23 @@ export const ergebnisAdresse = (id: string, anfrage?: AnfrageId, stand?: string 
 export const quelle = (knotenId: string, anfrage?: AnfrageId) =>
   hole<Quellvorschau>(mit(`/quelle/${knotenId}`, anfrage));
 export async function einstellungWert<T>(name: string): Promise<T | null> {
-  const e = await hole<{ werte: Record<string, unknown> }>("/einstellungen");
-  return (e.werte[name] as T) ?? null;
+  const alle = await hole<{ name: string; wert: unknown }[]>("/einstellungen");
+  return (alle.find((e) => e.name === name)?.wert as T) ?? null;
 }
-// Kein Transkript neben einer Aufnahme: das Transkribieren an die Transkription weitergeben
+// Kein Transkript neben einer Aufnahme: sie als Auftrag transkribieren
 export const transkribierenLassen = (knotenId: string, sprache: string, anfrage?: AnfrageId) =>
-  hole<{ anfrage: string }>(`/quelle/${knotenId}/transkribieren${abfrage({ anfrage, sprache })}`, { method: "POST" });
+  hole<{ auftrag: string }>(`/quelle/${knotenId}/transkribieren${abfrage({ anfrage, sprache })}`, { method: "POST" });
 // Der Plan neben einer Datei (Begleiter der Rolle vertonung), sonst null
 export const planZurDatei = async (knotenId: string, anfrage?: AnfrageId) =>
   (await hole<{ id: string | null }>(mit(`/quelle/${knotenId}/plan`, anfrage))).id;
+
+// --- Notizen ----------------------------------------------------------------------------------------------------
+// Liste, Ordner und Umbenennen; Ton, Transkribieren und Löschen laufen über transkription/lib/api.ts
+
+export const notizen = (o: Partial<Notizfilter> & { suche?: string; ab?: number; anzahl?: number }) =>
+  hole<NotizenSeite>(`/notizen${abfrage({ ...o })}`);
+export const notiz = (id: string) => hole<Notiz>(`/notizen/${id}`);
+export const notizAendern = (id: string, a: { name?: string; ordner?: string }) =>
+  hole<Notiz>(`/notizen/${id}`, { method: "PATCH", ...json(a) });
+export const notizordnerAnlegen = (ordner: string) => hole<{ ordner: string }>("/notizen/ordner", { method: "POST", ...json({ ordner }) });
+export const notizordnerLoeschen = (ordner: string) => hole<void>(`/notizen/ordner${abfrage({ ordner })}`, { method: "DELETE" });

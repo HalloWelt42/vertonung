@@ -201,6 +201,7 @@ def router(teile: Teile) -> APIRouter:
         k = await kw.schreiben(orte.ort(ort.pfad, ziel), request.stream(), nur_neu=True, inhaltstyp=typ)
         art = orte.art_der_aufnahme(k) or "ton"
         await teile.notizen.eintragen(k, (await kw.ich()).zweig)
+        teile.nebenbei(teile.dauer_merken(k))
         await g.protokoll.eintragen("aufnahme.hochgeladen", k.name, bezug_art="aufnahme", bezug_name=k.name)
         return Aufnahme(id=k.id, name=k.name, pfad=k.pfad, art=art, groesse=k.groesse, inhaltstyp=k.inhaltstyp,
                         geaendert_am=k.geaendert_am, stand="ohne", transkripte=[])

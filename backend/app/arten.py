@@ -24,7 +24,7 @@ from .modell.plan import Ergebnis, Plan
 from .sprechen import KeineLeitstelle
 from .teile import Teile
 from .dienst import DienstEingabe, dienst_ausfuehren
-from . import aussprache
+from . import aussprache, beschreiben
 from .tempo import Probe
 from .uebersetzen import knapper_fassen, plan_uebersetzen, zu_lang
 from .werk.werk import ziel_format
@@ -194,11 +194,13 @@ def arten(teile: Teile) -> list[Art]:
               Phase(schluessel="uebersetzen", titel="Übersetzen", symbol="language"),
               Phase(schluessel="sprechen", titel="Sprechen", symbol="microphone"),
               Phase(schluessel="ablegen", titel="Ablegen", symbol="cloud-arrow-up")]
+    dienstphasen = [phasen[0], Phase(schluessel="transkribieren", titel="Transkribieren", symbol="closed-captioning"), *phasen[1:]]
     return [
         Art("dienst_vertonen", "Vertonen für eine App", dienst_vertonen, eingabe=DienstEingabe, fortsetzbar=True,
-            nach_neustart="fortsetzen", phasen=phasen, hoechstens=DIENST_HOECHSTENS),
+            nach_neustart="fortsetzen", phasen=dienstphasen, hoechstens=DIENST_HOECHSTENS,
+            beschreiben=beschreiben.dienst),
         Art("vertonen", "Vertonen", vertonen, eingabe=VertonenEingabe, fortsetzbar=True, nach_neustart="fortsetzen",
-            phasen=phasen),
+            phasen=phasen, beschreiben=beschreiben.vertonen),
     ]
 
 

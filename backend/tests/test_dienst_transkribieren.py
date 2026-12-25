@@ -67,7 +67,7 @@ async def test_wartet_auf_den_eigenen_auftrag_und_zeigt_seine_schritte():
     t = teile(a)
     await transkribieren_lassen(t, k, eingabe(), "Folge 12", takt_s=0)
     assert [(art, titel) for art, _, titel in a.eingereiht] == [("transkribieren", "Folge 12")]
-    assert k.schritte == [("vorbereiten", "Transkribieren: Hören 1 von 2")] * 2
+    assert k.schritte == [("transkribieren", "Hören 1 von 2")] * 2
     assert k.zwischenstand["transkription"] == "t1" and t.gemerkt == [("a1", "t1")]
 
 

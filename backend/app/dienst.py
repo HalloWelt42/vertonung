@@ -87,7 +87,7 @@ async def transkribieren_lassen(teile: Teile, k: Kontext, eingabe: Transkribiere
         except AuftragAbgebrochen:
             await auftraege.abbrechen(kennung)
             raise
-        await k.fortschritt(None, f"Transkribieren: {a.schritt or 'wartet'}", phase="vorbereiten")
+        await k.fortschritt(None, a.schritt or "wartet", phase="transkribieren")
         await asyncio.sleep(takt_s)
     if a.zustand != "fertig":
         await k.merken(transkription=None)       # Wiederholen beginnt das Transkribieren neu

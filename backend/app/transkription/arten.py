@@ -50,6 +50,7 @@ from .einstellungen import SprecherWeg
 from .sprachen import Sprache
 from .zusammenfuegen import an_satzenden
 from .mitlesen import takt as mitlesen_takt
+from .. import beschreiben
 from ..fassung import FASSUNG
 from .modell.transkript import (SPRECHER_OHNE, SPRECHER_STIMMEN, Aenderung, ErzeugtMit, Marker, Quelle, Segment,
                                Transkript)
@@ -724,7 +725,7 @@ def arten(teile: Teile) -> list[Art]:
     hoeren_phasen = [vorbereiten, Phase(schluessel="hoeren", titel="Hören", symbol="ear-listen"), sprecher_phase, speichern]
     return [
         Art("transkribieren", "Transkribieren", transkribieren_in_reihe, eingabe=TranskribierenEingabe, fortsetzbar=True,
-            nach_neustart="fortsetzen", phasen=hoeren_phasen),
+            nach_neustart="fortsetzen", phasen=hoeren_phasen, beschreiben=beschreiben.transkribieren),
         Art("fortsetzen", "Weiter aufgenommen", fortsetzen, eingabe=FortsetzenEingabe, fortsetzbar=True, nach_neustart="fortsetzen",
             phasen=[Phase(schluessel="warten", titel="Warten", symbol="hourglass-half"),
                     Phase(schluessel="zusammenfuegen", titel="Zusammenfügen", symbol="link"), speichern]),
@@ -746,7 +747,7 @@ def arten(teile: Teile) -> list[Art]:
 # Hintergrund als Auftrag aus_anfrage; öffnen führt in die Ansicht der App. Auch am Transkript erscheint Öffnen.
 MEDIEN = ("audio/*", "video/*")
 ANGEBOTE = [
-    Angebot(Aktion(kennung="oeffnen", titel="Transkript öffnen", symbol="fa-up-right-from-square", typen=MEDIEN,
+    Angebot(Aktion(kennung="transkript_oeffnen", titel="Transkript öffnen", symbol="fa-up-right-from-square", typen=MEDIEN,
                    art="oeffnen", rolle=orte.ROLLE)),
     Angebot(Aktion(kennung="transkribieren", titel="Transkribieren", titel_erneut="Neu transkribieren",
                    symbol="fa-closed-captioning", typen=MEDIEN, rolle=orte.ROLLE), auftrag="aus_anfrage"),

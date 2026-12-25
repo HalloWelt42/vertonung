@@ -178,3 +178,26 @@ async def test_ohne_stimme_spricht_die_vorgabe_des_sprechdienstes(tmp_path):
     assert "voice" not in gesendet[0] and gesendet[1]["voice"] == "aiden"
     assert StimmWahl.fest("  ").name is None and StimmWahl.fest("").schluessel == "katalog:"
     assert StimmWahl.fest("aiden").schluessel == "katalog:aiden"
+
+
+async def test_hoerprobe_einer_katalogstimme_wird_einmal_gesprochen(app, monkeypatch):
+    teile, gesprochen = app.state.teile, []
+
+    async def katalog():
+        return ["Kerstin"]
+
+    async def sprechen(text, stimme, sprache, tempo, ziel, *, titel=""):
+        gesprochen.append(stimme.name)
+        ziel.write_bytes(b"RIFFton")
+        return ziel
+
+    monkeypatch.setattr(teile.dienst, "katalog", katalog)
+    monkeypatch.setattr(teile.dienst, "sprechen", sprechen)
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
+        await c.post("/api/v1/einrichtung", json={"kellerwolke_adresse": "http://kw.test", "kellerwolke_schluessel": "kw_app_x"})
+        h = {"X-Kellerwolke-Sitzung": (await c.post("/api/v1/anmeldung", json={"kennung": "probe", "passwort": "geheim"})).json()["token"]}
+        for _ in range(2):
+            r = await c.get("/api/v1/inhalt/stimmen/katalog/Kerstin/probe", headers=h)
+            assert r.status_code == 200 and r.content == b"RIFFton"
+        assert gesprochen == ["Kerstin"]
+        assert (await c.get("/api/v1/inhalt/stimmen/katalog/Unbekannt/probe", headers=h)).status_code == 404
