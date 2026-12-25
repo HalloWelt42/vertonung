@@ -1,10 +1,10 @@
 ---
-zweck: "Macht aus Text Sprache für alle Apps: Stimmen aus dem Katalog und eigene Klonstimmen, Vorlesen mit Vorpuffer, Pläne für lange Texte, Ergebnis als MP3 neben der Quelle."
+zweck: "Macht aus Text Sprache und aus Sprache Text, für alle Apps: Vorlesen mit Katalogstimmen und eigenen Klonstimmen, Tonnotizen aufnehmen, Aufnahmen und Videos transkribieren, Sprecher erkennen, Videos anderer Apps vertonen."
 geraet: [pi]
 abhaengigkeiten: [kellerwolke, leitstelle, klangwerk, appkern]
 daten:
-  - "Pi: `{{wurzel}}/daten/vertonung.sqlite` (Pläne, Aufträge, Freigaben der Stimmen, Einstellungen); `abschnitte/` (Ton je Plan bis zum Zusammensetzen) und `referenzen/` (geholte Stimmproben, Zwischenspeicher)"
-  - "Kellerwolke: Stimmen mit ihren Proben und die Ergebnisse, im Zweig `Apps/Vertonung` und neben den Quellen"
+  - "Pi: `{{wurzel}}/daten/vertonung.sqlite` (Pläne, Aufträge, Freigaben der Stimmen, Einstellungen, Suche über die Notizen); `abspielen/` (Fassungen zum Anhören, entstehen neu), `abschnitte/` (Ton je Plan bis zum Zusammensetzen) und `referenzen/` (geholte Stimmproben, Zwischenspeicher)"
+  - "Kellerwolke: Stimmen mit ihren Proben und die Ergebnisse, im Zweig `Apps/Vertonung` und neben den Quellen; Notizen mit Ton und Text unter `Apps/Vertonung/Aufnahmen`, dazu Sprecherprofile und Wörterbuch"
 sicherung:
   - "nach der Regel des Appkerns eine Kopie von `vertonung.sqlite` nach `{{wurzel}}/sicherungen`, wöchentlich und vor dem Ausrollen (nur, wenn die jüngste älter als 24 Stunden ist), nie ohne Änderung, höchstens drei Stände (Einstellungen, Sicherung); das Werkzeug Sicherungen holt sie täglich nach `~/Sicherungen/vertonung/pi`"
   - "Stimmen und Ergebnisse liegen in der Kellerwolke und hängen an deren Sicherung"
@@ -27,7 +27,12 @@ Vorlesen und für Gespräche als laufender Ton, der schon beim Rechnen erklingt;
 [[Kellerwolke]]. Zahlen, Geld, Datum und Abkürzungen schreibt sie fürs Sprechen aus. Private Stimmen bekommt eine App
 nur, wenn sie auf der Erlaubnisliste steht; der Server erzwingt das.
 
-Gerechnet wird nie auf dem Pi: Sprechen und Klonen kommen aus dem [[Klangwerk]] über die [[Leitstelle]], ebenso die
+Unter Notizen nimmt sie auf und schreibt mit, ordnet Aufnahmen und Texte, erkennt Sprecher und sucht mitten im Text
+(HELF-653, HELF-657). Der Text liegt als `<Name>.transkript.json` neben seiner Aufnahme (Format `transkript/1`). Andere
+Apps bestellen Transkripte über die Aktion `transkribieren` der Kellerwolke oder direkt über `/api/v1/transkribieren`;
+[[Klartext]] legt Notizen über `/api/v1/notizen` auf seine Seiten.
+
+Gerechnet wird nie auf dem Pi: Sprechen, Klonen, Hören und Sprecher erkennen kommen aus dem [[Klangwerk]] über die [[Leitstelle]], ebenso die
 Tonarbeit (messen, blenden, legen, kodieren) über den Tondienst; im Container gibt es kein ffmpeg. Kunden sind unter
 anderem [[Assistent]] (Vorlesen), [[Zusage]] (Ansagen), [[Medienpool]] und [[TubeVault]] (Nachvertoner).
 
@@ -42,7 +47,7 @@ Auf dem Pi läuft sie als Compose-Projekt aus `compose.pi.yml` hinter ihrem Vors
 - [[Leitstelle]]: Anwendung "Vertonung" mit den Fähigkeiten aus `deploy/ausrollen.toml` (Abschnitt `[zugaenge]`); das
   Ausrollen legt sie an oder übernimmt sie und prüft, dass die Leitstelle den Tondienst meldet (fehlt er, ist das eine
   Warnung, kein Abbruch).
-- [[Klangwerk]] am Mac mit den Diensten sprechen, klonen und ton (über den [[Maschinenraum]]).
+- [[Klangwerk]] am Mac mit den Diensten sprechen, klonen, hoeren, sprecher, trennen und ton (über den [[Maschinenraum]]).
 
 ## Neu einrichten
 
@@ -105,7 +110,7 @@ Nach der Regel der Sicherung aus dem [[Appkern]] legt die App einmal je Woche, d
 wenn die jüngste älter als 24 Stunden ist) eine stimmige Kopie von `vertonung.sqlite` nach
 `{{wurzel}}/sicherungen/vertonung-<Zeit>.sqlite`; hat sich seit der jüngsten nichts geändert, entsteht keine, und
 höchstens drei bleiben (Werte unter Einstellungen, Sicherung). Das Werkzeug Sicherungen am Mac holt sie täglich nach
-`~/Sicherungen/vertonung/pi` (Stand in `~/Sicherungen/LIESMICH.md`). `abschnitte/` und `referenzen/` sind
+`~/Sicherungen/vertonung/pi` (Stand in `~/Sicherungen/LIESMICH.md`). `abspielen/`, `abschnitte/` und `referenzen/` sind
 Zwischenstände und brauchen keine Sicherung; Stimmen und Ergebnisse hängen an der Sicherung der Kellerwolke.
 
 Zurückspielen: auf dem Pi im Ordner {{wurzel}} `docker compose -f compose.pi.yml stop vertonung`, die Kopie als
@@ -125,6 +130,16 @@ wegen seiner kürzeren Dauer wiederholt oder durch eine andere Stimme ersetzt (H
 
 - Sprechen scheitert: die Leitstelle meldet keinen Sprechdienst (Klangwerk sprechen nicht gestartet, oder der Mac
   schläft); Aufträge warten über den Appkern und versuchen es erneut.
+- Transkribieren hängt: die Leitstelle meldet keinen Hördienst (Klangwerk hoeren nicht gestartet, oder der Mac schläft);
+  Aufträge warten und laufen am nächsten Abschnitt weiter.
+- Das Mikrofon geht nicht: die Seite muss über HTTPS kommen ({{adresse}}), und das Gerät muss der Hausstelle vertrauen.
+- Eine Aufnahme steht als "Nur auf diesem Gerät" in der Liste: beim Fertigstellen fehlte das Netz oder die Kellerwolke;
+  der Pfeil lädt sie hoch.
+- "Weiter aufnehmen" meldet übersteuerten Ton: der Tondienst ist älter als Klangwerk 0.11.2.
+- In einem Transkript fehlt Gesprochenes: was der Hördienst auch beim zweiten Mal nicht sicher hört, steht als
+  `erzeugt_mit.luecken` in der Transkriptdatei. Neu transkribieren; der bisherige Stand bleibt als Version.
+- Fachwörter kommen falsch an: unter Notizen, Mehr, Wörterbuch fehlt das Wort.
+- Die Suche findet einen Text nicht: sie kennt nur die eigenen Notizen, nicht die Transkripte, die andere Apps bestellen.
 - Tonarbeit scheitert: kein Tondienst bei der Leitstelle (Klangwerk ton); das Ausrollen warnt schon davor.
 - Übersetzen scheitert, weil die Leitstelle das Modell nicht kennt oder der App nicht freigibt: unter "Modell zum
   Übersetzen" ein Modell aus der Auswahl wählen.

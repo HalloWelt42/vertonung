@@ -67,6 +67,33 @@ Neu dazu: das Sprechtempo lässt sich schon beim Anlegen einstellen.
 | Speichern, nur nach einer Änderung | in der Karte | gleich |
 | In den Papierkorb | 1 Sekunde halten | gleich |
 
+## Notizen
+
+Neu mit HELF-653 und HELF-657. Durchgespielt am Rechner und am Telefon.
+
+| Bedienung | Rechner | Telefon |
+|---|---|---|
+| Aufnehmen mit Mitschrift, Marke, Pause, Fertig | rote Taste oben, dann Fußzeile | rote Taste im Kopf, dann Fußzeile |
+| Mikrofon und Ordner der neuen Notiz | Auswahl über der Mitschrift | gleich |
+| Aufnahme verwerfen | Papierkorb 1 Sekunde halten | gleich |
+| Aufnahme nur auf dem Gerät: hochladen, löschen | oben in der Liste | gleich |
+| Suche in Namen und Text | Leiste oben | Kopf |
+| Filter Sprache, Sprecher, ohne Text | Mehr | Mehr |
+| Ordner anlegen, umbenennen, löschen, Notiz verschieben | Spalte links, Auswahl an der Notiz | Mehr, Auswahl an der Notiz |
+| Umbenennen | Klick auf den Namen | Tippen auf den Namen im Kopf |
+| Abspielen, ab einer Zeile, Wellenform mit Marken | Fußzeile, Klick auf die Zeit | gleich |
+| Transkribieren mit Hördienst, Sprache, Sprechern | an der Notiz ohne Text | gleich |
+| Weiter aufnehmen | Taste Weiter | Mikrofon |
+| Vertonen, Stimme wählen und anhören, Tempo | Taste Vertonen mit Pfeil | Lautsprecher |
+| Text kopieren, Datei holen | Tasten an der Notiz | gleich |
+| Löschen: alles, nur Text, nur Aufnahme | Tafel am Papierkorb, 1 Sekunde halten | gleich |
+| Wo die Notiz verwendet wird | unter dem Text | gleich |
+| Hochladen, aus der Kellerwolke, mehrere transkribieren | Mehr, Hochladen auch durch Ziehen | Mehr |
+| Bearbeiten: Text, Sprecher, Fassungen, Versionen, KI-Korrektur, Auswertung, Export | Stift | Stift |
+| Sprecherprofile, Wörterbuch | Mehr | Mehr |
+
+Ein Auftrag nennt in Worten, wer ihn geschickt hat, um welches Video es geht und welcher Schritt läuft.
+
 ## Überall
 
 - Hilfe: Fragezeichen im Kopf, am Telefon unter Mehr. Themen in `frontend/src/hilfe/`.

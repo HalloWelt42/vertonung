@@ -1,6 +1,7 @@
 # Vertonung
 
-Vertonung macht aus Text Sprache. Eine App auf dem [Appkern](https://github.com/HalloWelt42/appkern): Dateien in der Kellerwolke
+Vertonung macht aus Text Sprache und aus Sprache Text: vorlesen lassen, Notizen aufnehmen, Aufnahmen und Videos
+transkribieren, Sprecher erkennen. Eine App auf dem [Appkern](https://github.com/HalloWelt42/appkern): Dateien in der Kellerwolke
 (Zweig `Apps/Vertonung`), KI nur über die Leitstelle, Anmeldung mit dem Kellerwolke-Konto, gestartet vom Stellwerk.
 Ton rechnet sie nie selbst: messen, blenden, stauchen, legen und kodieren macht der Tondienst auf dem Mac über die
 Leitstelle (Einstellung "Tondienst"); im Container gibt es kein ffmpeg. Die Tests rechnen Ton mit dem echten Tondienst im
@@ -50,8 +51,11 @@ gleicher Appkern in Oberfläche und Backend, Fassungen, HTTP/2, deckende Symbole
 | `backend/app/api/` | eigene Endpunkte; `sprechen.py` mit `/sprechen` und dem Strom `/sprechen/strom` (Vertrag in `modell/sprechen.py`) |
 | `backend/app/saetze.py` | Text in Sätze (mit Lage im Eingabetext) und Stücke für den Sprechdienst |
 | `backend/app/sprechfassung.py` | die eine Stelle, die Zahlen, Geld, Einheiten, Datum, Uhrzeit, Ordnungszahlen und Abkürzungen fürs Sprechen ausschreibt (Pläne, `/sprechen`, Strom, Ausspracheprüfung) |
+| `backend/app/transkription/` | Notizen und Transkripte: Ablage, Suche, Sprecher, Export, eigene Aufträge und Endpunkte |
+| `backend/app/beschreiben.py` | Aufträge in Worten: von wem, welche Aufnahme, welcher Schritt |
 | `frontend/src/App.svelte` | Bereiche der App in der gemeinsamen Schale |
 | `frontend/src/seiten/` | Seiten der Bereiche |
+| `frontend/src/transkription/` | ausführliche Ansicht: bearbeiten, Sprecher, Fassungen, Wörterbuch |
 
 Entwurf und Entscheidungen: `docs/ENTWURF.md`; Entwürfe der Oberfläche in `mockups/`.
 
