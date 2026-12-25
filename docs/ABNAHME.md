@@ -21,7 +21,7 @@ Für jede Art, die die App führt, am Rechner und am Telefon:
   über, Text lesbar (auch markierter Text im Dunkeln).
 - Zustandswechsel (laufen, anhalten, fertig, Fehler) verschieben nichts: Zustände als Symbole fester Größe, Erklärung
   per Klick.
-- Neben dem Entwurf in `mockups/` verglichen.
+- Jede Bedienung aus `docs/OBERFLAECHE.md` einmal geklickt, am Rechner, am Telefon hochkant und quer.
 
 ## Verbund
 

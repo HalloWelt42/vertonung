@@ -1,6 +1,6 @@
 // Aufrufe der Schnittstelle der Vertonung (über `hole` der Schale: Anmeldung, Fehler, Verbindungsstand).
 import { abfrage, hochladen, hole, json, type Auftrag } from "appkern-oberflaeche";
-import type { Bereich, Plan, PlanAnlegen, PlanAntwort, Stimme, StimmAngaben, StimmBereich, Verzeichnis } from "./typen";
+import type { Bereich, Plan, PlanAnlegen, PlanAntwort, Quellvorschau, Stimme, StimmAngaben, StimmBereich, Verzeichnis } from "./typen";
 
 // Eine Datei aus der Kellerwolke (über eine Anfrage geöffnet): jeder Aufruf nennt die Anfrage.
 export type AnfrageId = string | null | undefined;
@@ -37,8 +37,7 @@ export const ergebnisAdresse = (id: string, anfrage?: AnfrageId, stand?: string 
 // --- Quelle und Einstellungen -----------------------------------------------------------------------------------
 
 export const quelle = (knotenId: string, anfrage?: AnfrageId) =>
-  hole<{ id: string; name: string; pfad: string; art: string; textquelle: string | null; sprecher: string[]; abschnitte: number;
-         dauer_s: number | null; text: string | null; sprache: string | null }>(mit(`/quelle/${knotenId}`, anfrage));
+  hole<Quellvorschau>(mit(`/quelle/${knotenId}`, anfrage));
 export async function einstellungWert<T>(name: string): Promise<T | null> {
   const e = await hole<{ werte: Record<string, unknown> }>("/einstellungen");
   return (e.werte[name] as T) ?? null;

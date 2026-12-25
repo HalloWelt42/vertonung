@@ -35,6 +35,7 @@ class PlanAnlegen(BaseModel):
     sprache: str | None = None                             # in dieser Sprache wird gesprochen (Vorgabe: Einstellung)
     ausgangssprache: str | None = None                     # Sprache der Quelle; Vorgabe beim Transkript: seine Angabe
     format: Literal["mp3", "wav", "flac", "ogg"] | None = None
+    tempo: float = Field(1.0, ge=0.5, le=2.0)              # Sprechtempo aller Rollen; zeitgenau bestimmt es die Zeitlage
 
 
 class AbschnittStand(BaseModel):
@@ -132,6 +133,8 @@ def router(teile: Teile) -> APIRouter:
                 name = a.name or haupt.name.rsplit(".", 1)[0]
                 plan = (planen.aus_text(name, text, vorgabe, sprache=sprache, ziel=ziel) if a.art == "vorlesen"
                         else planen.aus_dialog(name, text, a.stimmen, vorgabe, sprache=sprache, ziel=ziel))
+                for rolle in plan.rollen:
+                    rolle.tempo = a.tempo
             else:
                 if a.quelle_id is None:
                     raise ValueError("Zeitgenau braucht ein Transkript oder Untertitel")

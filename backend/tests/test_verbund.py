@@ -99,9 +99,10 @@ async def test_ganzer_weg(tmp_path: Path):
                 # Dialog mit Klonstimme für eine Rolle
                 r = await c.post("/api/v1/plaene", headers=h, json={
                     "art": "dialog", "name": "Verbundtest Szene", "text": "Mara: Hörst du das?\nJonas: Nur der Wind.",
-                    "stimmen": {"Jonas": {"art": "klon", "knoten_id": stimme["id"]}}})
+                    "stimmen": {"Jonas": {"art": "klon", "knoten_id": stimme["id"]}}, "tempo": 1.1})
                 assert r.status_code == 201, r.text
                 d = r.json()
+                assert [x["tempo"] for x in d["plan"]["rollen"]] == [1.1, 1.1]
                 angelegt.append(d["haupt_id"])
                 schein.aufrufe.clear()
                 a = (await c.post(f"/api/v1/plaene/{d['id']}/vertonen", headers=h)).json()

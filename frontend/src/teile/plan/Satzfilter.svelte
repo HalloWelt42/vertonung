@@ -1,0 +1,14 @@
+<script lang="ts">
+  // Alle Sätze, nur die geänderten oder nur die mit Hinweis; leere Möglichkeiten erscheinen nicht
+  import type { Planwerk, Satzfilter } from "../../lib/plan.svelte";
+
+  let { werk }: { werk: Planwerk } = $props();
+  const wahl = $derived<[Satzfilter, string][]>([
+    ["alle", `Alle ${werk.plan?.abschnitte.length ?? 0}`],
+    ...(werk.ergebnis && (werk.offen || werk.filter === "geaendert") ? [["geaendert", `${werk.offen} geändert`] as [Satzfilter, string]] : []),
+    ...(werk.hinweise || werk.filter === "hinweis" ? [["hinweis", werk.hinweise === 1 ? "1 Hinweis" : `${werk.hinweise} Hinweise`] as [Satzfilter, string]] : [])]);
+</script>
+
+{#if wahl.length > 1}
+  <span class="wh-wahl">{#each wahl as [f, text] (f)}<button class={{ an: werk.filter === f }} aria-pressed={werk.filter === f} onclick={() => (werk.filter = f)}>{text}</button>{/each}</span>
+{/if}

@@ -145,33 +145,17 @@ Aktionen im Dateimenü der Kellerwolke: **Vorlesen** (Text, Markdown), **Neu spr
 stellen in Stufe T4 auf diese Schnittstelle um; die alten Pfade (`/api/synthesize`, `/api/voices`) bildet die
 Vertonung nicht nach.
 
-## 6. Oberfläche (Entwürfe in `mockups/`)
+## 6. Oberfläche
 
-Bereiche in der Schale: **Vertonen**, **Stimmen**; dazu aus dem Appkern Aufträge, Protokoll, Einstellungen. Die
-Entwürfe laden die echte Gestaltung aus dem eingebundenen Appkern (`mockups/kopf.css`); ansehen mit einem statischen
-Server aus dem Repo-Wurzelordner, dann `/mockups/vertonung.html` und `/mockups/vertonung-mobil.html` (Knopf unten
-rechts: hell oder dunkel). In allen Entwürfen stehen nur Katalog-Namen von Stimmen.
+Bereiche in der Schale: **Vertonen**, **Stimmen**; dazu aus dem Appkern Aufträge, Protokoll, Einstellungen und Hilfe.
+Gebaut nach dem Entwurf "Textbuch" in der Farbwelt Werkheft des Appkerns (HELF-630). Wo jede Bedienung steht, sagt
+`docs/OBERFLAECHE.md`; die ersten Entwürfe in `mockups/` zeigen den Stand davor.
 
-`mockups/vertonung.html`, am Rechner:
-
-1. **Vertonen**: die Vertonungen mit Art, Quelle, Stimmen und Stand; neu als Vorlesen, Dialog oder Zeitgenau (Quelle
-   aus dem Zweig der App oder aus der ganzen Kellerwolke über die Dateiwahl).
-2. **Vorlesen**: Text einfügen oder Datei wählen, Stimme, Tempo, Format; der Plan zeigt die Sätze, jeder einzeln
-   anhörbar; Ergebnis im Spieler.
-3. **Dialog**: Rollen oben (Name, Stimme, Probe), darunter die Abschnitte als Zwiegespräch; eine Stimme tauschen
-   markiert die Abschnitte der Rolle als geändert, "Geänderte sprechen" spricht nur diese.
-4. **Zeitgenau**: Spur der Quelle und Spur der neuen Sprache übereinander; je Abschnitt der Bericht (Lücke genutzt,
-   gestaucht 1,12, geschoben 0,4 s, Ersatzstimme); Abschnitte mit Hinweis oben in der Liste.
-5. **Stimmen**: Reiter Privat, Fremd, Katalog; Liste mit Probe; rechts die Angaben (bekannt als, Sprache, Herkunft mit
-   Sprung in die Quelle, Referenztext, Sprecherprofil der Transkription).
-6. **Stimme gewinnen**: Aufnahme gewählt, Kandidaten mit Wellenform, Sprecher und Bewertung; anhören, einen
-   übernehmen, Bereich wählen.
-
-`mockups/vertonung-mobil.html`, eigene Telefonansicht (Reiter Vorlesen, Vertonungen, Stimmen, Mehr):
-
-1. **Vorlesen**: Text einfügen, Stimme, los; spielt ab dem ersten Satz.
-2. **Vertonungen**: Liste mit Stand; Tippen öffnet die Vertonung, ein eigener Knopf spielt das Ergebnis.
-3. **Stimmen**: Liste nach Bereich, Probe anhören; eine Probe aufnehmen mit dem Rekorder des Appkerns.
+- Der Text ist die Oberfläche: eine Vertonung liest sich wie ein Textbuch, jede Rolle in ihrer Farbe, Geändertes markiert.
+- Einstellungen sind Farbfelder über dem Text, seltenes liegt in Tafeln (`Tafel`), die über dem Blatt schweben.
+- Am Telefon bekommt der Text den Platz: Bedienung im Kopf, quer in einer Leiste rechts neben dem Text.
+- Lange Listen laden beim Rollen nach, nie seitenweise.
+- In Bildern und Entwürfen stehen nur Katalog-Namen von Stimmen.
 
 ## 7. Übernahme der Stimmen
 

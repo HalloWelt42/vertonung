@@ -1,4 +1,5 @@
 import "appkern-oberflaeche/stil.css";
+import "appkern-oberflaeche/werkheft.css";
 import "./stil/vertonung.css";
 import { aufnahmeEinrichten } from "appkern-oberflaeche";
 import { mount } from "svelte";

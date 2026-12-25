@@ -141,6 +141,21 @@ export interface PlanAnlegen {
   sprache?: string | null;
   ausgangssprache?: string | null;
   format?: Format | null;
+  tempo?: number;
+}
+
+/** Was eine Quelle für einen Plan hergibt, bevor er angelegt wird */
+export interface Quellvorschau {
+  id: string;
+  name: string;
+  pfad: string;
+  art: string;
+  textquelle: string | null;
+  sprecher: string[];
+  abschnitte: number;
+  dauer_s: number | null;
+  text: string | null;
+  sprache: string | null;
 }
 
 export const SPRACHEN: Record<string, string> = {
@@ -153,3 +168,15 @@ export const ARTEN: Record<Art, { titel: string; symbol: string }> = {
   dialog: { titel: "Dialog", symbol: "fa-comments" },
   zeitgenau: { titel: "Zeitgenau", symbol: "fa-clock" },
 };
+
+/** Kurz für Listen: heute die Uhrzeit, dann "gestern", sonst der Tag (aus einem anderen Jahr mit Jahr) */
+export function kurzWann(zeit: string): string {
+  const t = new Date(zeit), jetzt = new Date();
+  const gestern = new Date(jetzt.getFullYear(), jetzt.getMonth(), jetzt.getDate() - 1);
+  if (t.toDateString() === jetzt.toDateString()) return t.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+  if (t.toDateString() === gestern.toDateString()) return "gestern";
+  return t.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", ...(t.getFullYear() === jetzt.getFullYear() ? {} : { year: "2-digit" }) });
+}
+
+/** "6,5 s" oder leer */
+export const sekunden = (s: number | null | undefined): string => (s ? `${s.toFixed(1).replace(".", ",")} s` : "");

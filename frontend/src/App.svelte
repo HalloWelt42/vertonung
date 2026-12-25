@@ -1,11 +1,13 @@
 <script lang="ts">
-  // Die Bereiche der Vertonung in der gemeinsamen Schale (Kopf, Navigation, Aufträge, Protokoll, Einstellungen).
+  // Die Bereiche der Vertonung in der gemeinsamen Schale (Kopf, Aufträge, Protokoll, Einstellungen, Hilfe).
   // Aus der Kellerwolke geöffnet: "Vorlesen" an einem Text, "Neu sprechen" an einer Aufnahme mit Transkript (beides
   // erst anlegen, dann sprechen), "In Vertonung öffnen" führt zum Plan neben der Datei.
-  import { Schale, type Anfrage, type Bereich } from "appkern-oberflaeche";
+  import { hilfeThemen, Schale, type Anfrage, type Bereich } from "appkern-oberflaeche";
   import * as api from "./lib/api";
   import Stimmen from "./seiten/Stimmen.svelte";
   import Vertonen from "./seiten/Vertonen.svelte";
+
+  hilfeThemen(import.meta.glob<string>("./hilfe/*.md", { query: "?raw", import: "default", eager: true }), ["ueberblick", "vertonen", "stimmen", "koppeln"]);
 
   const bereiche: Bereich[] = [
     { schluessel: "vertonen", titel: "Vertonen", symbol: "fa-wave-square", seite: Vertonen, reiter: true },
@@ -20,4 +22,5 @@
   }
 </script>
 
-<Schale {bereiche} fassung={__APP_FASSUNG__} {oeffnen} />
+<Schale {bereiche} fassung={__APP_FASSUNG__} {oeffnen} form="kopf" kopfNavigation="flach" praegung="schlicht" schriftzug="Vertonung" marke="/symbol.svg"
+        ansicht={{ schrift: "mittel" }} telefonQuer={["vertonen", "vertonen/*", "stimmen", "stimmen/*"]} telefonDicht hilfe />

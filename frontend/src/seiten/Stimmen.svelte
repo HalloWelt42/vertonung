@@ -1,98 +1,70 @@
 <script lang="ts">
-  // Stimmen: Reiter Privat, Fremd, Katalog; rechts Probe und Angaben der gewählten (bekannt als, Bereich, Sprache,
-  // Referenztext, Herkunft). Neu aus einer hochgeladenen Probe oder mit dem Rekorder aufgenommen. Private Stimmen
-  // gehören Menschen aus dem Umfeld: nur für erlaubte Apps, nie für Öffentliches. Entwurf: mockups/vertonung.html (5).
-  import { onMount } from "svelte";
-  import { aufnahme, aufnehmen, Auswahl, einzelton, geraet, Leiste, leisteOeffnen, Rekorder, Rueckfrage, type NachDerAufnahme } from "appkern-oberflaeche";
+  // Stimmen: Privat, Fremd, Katalog als Liste, daneben die Angaben der gewählten (am Telefon eine eigene Ansicht). Die
+  // Adresse sagt, was zu sehen ist: stimmen/<bereich>[/<stimme>]. Neu aus einer Datei oder mit dem Rekorder. Private
+  // Stimmen gehören Menschen aus dem Umfeld: nur für erlaubte Apps, nie für Öffentliches.
+  import { onMount, type Snippet } from "svelte";
+  import { aufnahme, aufnehmen, einzelton, gehe, geraet, navigation, Rekorder, Suchfeld, Tafel, zurueck, type NachDerAufnahme } from "appkern-oberflaeche";
   import * as api from "../lib/api";
-  import { stimmenLaden } from "../lib/stimmen.svelte";
-  import type { Bereich, Stimme, StimmAngaben, StimmBereich } from "../lib/typen";
+  import { sekunden, SPRACHEN, type Stimme, type StimmBereich } from "../lib/typen";
+  import { stimmenLaden, stimmenListe } from "../lib/stimmen.svelte";
+  import { telefonkopf } from "../lib/telefonkopf.svelte";
+  import StimmeAngaben from "../teile/StimmeAngaben.svelte";
 
-  let bereich = $state<StimmBereich>("fremd");
-  let liste = $state<Stimme[]>([]);
+  const BEREICHE: [StimmBereich, string, string][] = [["privat", "Privat", "fa-user-shield"], ["fremd", "Fremd", "fa-user-group"], ["katalog", "Katalog", "fa-book-open"]];
   let suche = $state("");
+  let sucht = $state(false);                 // am Telefon steht das Suchfeld nur da, wenn man sucht
+  let suchfeld = $state<HTMLInputElement | null>(null);
   let fehler = $state("");
   let meldung = $state("");
-  let gewaehltId = $state<string | null>(null);
-  let angaben = $state<StimmAngaben | null>(null);
-  let bekannt = $state("");
-  let loeschFrage = $state(false);
-  // Probe anhören über den gemeinsamen Ton (startet im Tippen, hält sicher an, auch am iPhone)
-  const spielt = $derived(einzelton.kennung?.startsWith("probe:") ? einzelton.kennung.slice(6) : null);
-  const anhoeren = (s: Stimme) => einzelton.umschalten(`probe:${s.id}`, api.probeAdresse(s.id));
   let datei = $state<HTMLInputElement>();
-  const BEREICHE: { wert: Bereich; titel: string }[] = [{ wert: "privat", titel: "Privat" }, { wert: "fremd", titel: "Fremd" }];
+  let neuOffen = $state(false);
 
-  const sichtbar = $derived(liste.filter((s) => !suche.trim() || s.name.toLowerCase().includes(suche.trim().toLowerCase())));
-  const gewaehlt = $derived(liste.find((s) => s.id === gewaehltId) ?? (geraet.mobil ? null : sichtbar[0] ?? null));
-  const geaendert = $derived(!!gewaehlt?.angaben && !!angaben && JSON.stringify(angaben) !== JSON.stringify(gewaehlt.angaben));
+  const teile = $derived(navigation.seite === "stimmen" ? navigation.teile : []);
+  const bereich = $derived<StimmBereich>(BEREICHE.find(([b]) => b === teile[0])?.[0] ?? "fremd");
+  const liste = $derived(stimmenListe[bereich]);
+  const sichtbar = $derived(liste.filter((s) => s.name.toLowerCase().includes(suche.trim().toLowerCase())));
+  const gewaehlt = $derived(liste.find((s) => s.id === teile[1]) ?? (geraet.mobil ? null : sichtbar[0] ?? null));
+  const nimmtAuf = $derived(aufnahme.laeuft || !!aufnahme.danach);
+  const spielt = $derived(einzelton.kennung?.startsWith("probe:") ? einzelton.kennung.slice(6) : null);
 
-  async function laden() {
-    fehler = "";
-    try {
-      liste = await api.stimmen(bereich);
-    } catch (f) {
-      liste = [];
-      fehler = (f as Error).message;
-    }
+  onMount(() => void stimmenLaden());
+  $effect(() => { if (geraet.mobil && gewaehlt) navigation.titel = gewaehlt.name; });
+  telefonkopf(() => kopf);
+
+  const anhoeren = (s: Stimme) => einzelton.umschalten(`probe:${s.id}`, api.probeAdresse(s.id));
+  const waehlen = (s: Stimme) => gehe(`stimmen/${s.bereich}/${s.id}`, !geraet.mobil);
+  const zeigen = (b: StimmBereich) => gehe(`stimmen/${b}`, true);
+
+  function suchen() {
+    sucht = !sucht;
+    if (sucht) setTimeout(() => suchfeld?.focus());
+    else suche = "";
   }
 
-  onMount(() => void laden());
-
-  $effect(() => {
-    angaben = gewaehlt?.angaben ? JSON.parse(JSON.stringify(gewaehlt.angaben)) : null;
-    loeschFrage = false;
-  });
-
-  function wechseln(b: StimmBereich) {
-    bereich = b;
-    gewaehltId = null;
-    void laden();
+  async function gespeichert(neu: Stimme) {
+    meldung = neu.bereich !== bereich ? `${neu.name} liegt jetzt unter ${neu.bereich === "privat" ? "Privat" : "Fremd"}.` : "";
+    await stimmenLaden();
+    if (neu.bereich !== bereich) gehe(`stimmen/${neu.bereich}/${neu.id}`, true);
   }
 
-  function waehlen(s: Stimme) {
-    gewaehltId = s.id;
-    leisteOeffnen();
-  }
-
-  async function speichern() {
-    if (!gewaehlt || !angaben) return;
-    fehler = "";
-    try {
-      const neu = await api.stimmeAendern(gewaehlt.id, angaben);
-      meldung = neu.bereich !== bereich ? `${neu.name} liegt jetzt unter ${neu.bereich === "privat" ? "Privat" : "Fremd"}.` : "";
-      await laden();
-      void stimmenLaden();
-    } catch (f) {
-      fehler = (f as Error).message;
-    }
-  }
-
-  async function loeschen() {
-    if (!gewaehlt) return;
-    try {
-      await api.stimmeLoeschen(gewaehlt.id);
-      meldung = `${gewaehlt.name} liegt im Papierkorb der Kellerwolke.`;
-      gewaehltId = null;
-      await laden();
-      void stimmenLaden();
-    } catch (f) {
-      fehler = (f as Error).message;
-    }
+  async function geloescht(s: Stimme) {
+    meldung = `${s.name} liegt im Papierkorb der Kellerwolke.`;
+    zeigen(bereich);
+    await stimmenLaden();
   }
 
   async function hochladen(e: Event) {
-    const f = (e.target as HTMLInputElement).files?.[0];
-    (e.target as HTMLInputElement).value = "";
+    const feld = e.target as HTMLInputElement;
+    const f = feld.files?.[0];
+    feld.value = "";
     if (!f) return;
     fehler = "";
+    const punkt = f.name.lastIndexOf(".");
     try {
-      const neu = await api.stimmeHochladen(f, f.name.replace(/\.[^.]+$/, ""), bereich === "privat" ? "privat" : "fremd",
-                                            f.name.includes(".") ? f.name.slice(f.name.lastIndexOf(".")).toLowerCase() : ".wav");
-      meldung = `${neu.name} angelegt (${neu.dauer_s?.toFixed(1).replace(".", ",")} s Probe).`;
-      await laden();
-      gewaehltId = neu.id;
-      void stimmenLaden();
+      const neu = await api.stimmeHochladen(f, punkt > 0 ? f.name.slice(0, punkt) : f.name, bereich === "privat" ? "privat" : "fremd", punkt > 0 ? f.name.slice(punkt).toLowerCase() : ".wav");
+      meldung = `${neu.name} angelegt, Probe ${sekunden(neu.dauer_s)}.`;
+      await stimmenLaden();
+      waehlen(neu);
     } catch (f2) {
       fehler = (f2 as Error).message;
     }
@@ -100,140 +72,83 @@
 
   // Eine aufgenommene Probe wird gleich eine Stimme (privat: meist die eigene oder die von jemandem aus dem Umfeld)
   async function ablegen(fertig: { daten: Blob; info: { name: string } }): Promise<string> {
-    const endung = fertig.info.name.slice(fertig.info.name.lastIndexOf("."));
-    const neu = await api.stimmeHochladen(fertig.daten, fertig.info.name.replace(/\.[^.]+$/, ""), "privat", endung);
-    return neu.id;
+    const punkt = fertig.info.name.lastIndexOf(".");
+    return (await api.stimmeHochladen(fertig.daten, fertig.info.name.slice(0, punkt), "privat", fertig.info.name.slice(punkt))).id;
   }
 
-  function danachFertig(d: NachDerAufnahme) {
+  async function zurStimme(d: NachDerAufnahme) {
     aufnahme.danach = null;
-    bereich = "privat";
-    gewaehltId = d.id;
-    void laden();
-    void stimmenLaden();
+    await stimmenLaden();
+    gehe(`stimmen/privat/${d.id}`, !geraet.mobil);
   }
 </script>
 
-{#snippet detail(s: Stimme)}
-  <div class="gruppe">
-    <h3>Probe</h3>
-    {#if s.bereich !== "katalog"}
-      <div class="knopfreihe"><button class="knopf" onclick={() => anhoeren(s)}>
-        <i class="fa-solid {spielt === s.id ? 'fa-pause' : 'fa-play'}"></i> {spielt === s.id ? "Anhalten" : "Anhören"}{s.dauer_s ? ` (${s.dauer_s.toFixed(1).replace(".", ",")} s)` : ""}</button></div>
-    {:else}<p class="leer" style="text-align:left; padding:0">Feste Stimme des Sprechdienstes, ohne eigene Probe.</p>{/if}
-  </div>
-  {#if angaben}
-    <div class="gruppe">
-      <h3>Angaben</h3>
-      <dl class="stimme-angabe">
-        <dt>Name</dt><dd><label class="eingabe klein-eingabe"><input bind:value={angaben.name} aria-label="Name" /></label></dd>
-        <dt>Bereich</dt><dd><Auswahl bind:wert={angaben.bereich} optionen={BEREICHE} klein /></dd>
-        <dt>Sprache</dt><dd><label class="eingabe klein-eingabe"><input bind:value={angaben.sprache} aria-label="Sprache" /></label></dd>
-        <dt>Bekannt als</dt><dd>
-          <span class="chips">{#each angaben.bekannt_als as b, i (b)}<span class="chip">{b}
-            <button title="Entfernen" onclick={() => angaben && (angaben.bekannt_als = angaben.bekannt_als.filter((_, j) => j !== i))}><i class="fa-solid fa-xmark"></i></button></span>{/each}</span>
-          <label class="eingabe klein-eingabe" style="margin-top:6px"><input bind:value={bekannt} placeholder="weiterer Name, Enter"
-            onkeydown={(k) => { if (k.key === "Enter" && bekannt.trim() && angaben) { angaben.bekannt_als = [...angaben.bekannt_als, bekannt.trim()]; bekannt = ""; } }} /></label></dd>
-        {#if angaben.herkunft?.pfad}<dt>Herkunft</dt><dd>{angaben.herkunft.pfad}</dd>{/if}
-      </dl>
-      <p class="beschriftung" style="margin:12px 0 4px">Referenztext (was in der Probe gesagt wird)</p>
-      <textarea class="text-eingabe niedrig" bind:value={angaben.referenztext} aria-label="Referenztext"></textarea>
-      <div class="knopfreihe">
-        <button class="knopf primaer klein" disabled={!geaendert} onclick={speichern}><i class="fa-solid fa-floppy-disk"></i> Speichern</button>
-        <button class="knopf klein still" onclick={() => (loeschFrage = true)}><i class="fa-solid fa-trash-can"></i> In den Papierkorb</button>
-      </div>
-      {#if loeschFrage}
-        <Rueckfrage frage="{s.name} in den Papierkorb?" hinweis="Probe, Angaben und Originalaufnahme gehen zusammen; zurückholen geht in der Kellerwolke."
-                    knopf="In den Papierkorb" onabbrechen={() => (loeschFrage = false)} onja={loeschen} />
-      {/if}
-    </div>
+{#snippet bereichswahl()}
+  <span class="wh-wahl">{#each BEREICHE as [b, titel, symbol] (b)}<button class={{ an: bereich === b }} title={titel} aria-pressed={bereich === b} onclick={() => zeigen(b)}>{#if geraet.mobil}<i class="fa-solid {symbol}"></i>{/if}{#if !geraet.mobil || bereich === b}<span class="wh-wort">{titel}{#if stimmenListe.geladen}&nbsp;{stimmenListe[b].length}{/if}</span>{/if}</button>{/each}</span>
+{/snippet}
+{#snippet suchen_()}<Suchfeld bind:wert={suche} bind:feld={suchfeld} klasse="wh-suche" placeholder="Suchen" aria-label="Stimme suchen" />{/snippet}
+{#snippet suchtaste()}<button class={["wh-taste quadrat", { an: sucht }]} title="Suchen" aria-label="Suchen" aria-pressed={sucht} onclick={suchen}><i class="fa-solid fa-magnifying-glass"></i></button>{/snippet}
+{#snippet neutasten()}
+  {#if bereich !== "katalog"}
+    <button class="wh-taste" title="Probe aufnehmen" disabled={nimmtAuf} onclick={() => { neuOffen = false; void aufnehmen(); }}><i class="fa-solid fa-microphone"></i>Aufnehmen</button>
+    <button class="wh-taste" title="Probe hochladen" onclick={() => { neuOffen = false; datei?.click(); }}><i class="fa-solid fa-upload"></i>Hochladen</button>
   {/if}
+{/snippet}
+{#snippet neutaste()}{#if bereich !== "katalog"}<button class="wh-taste haupt quadrat" data-tafeltaste title="Neu" aria-label="Neu" aria-expanded={neuOffen} onclick={() => (neuOffen = !neuOffen)}><i class="fa-solid fa-plus"></i></button>{/if}{/snippet}
+{#snippet rueck()}<button class="wh-taste quadrat still" title="Zurück" aria-label="Zurück" onclick={() => zurueck(`stimmen/${bereich}`)}><i class="fa-solid fa-chevron-left"></i></button>{/snippet}
+{#snippet kopf(marken: Snippet)}
+  <div class="wh-kopfzeile">
+    {#if nimmtAuf}<b>Probe aufnehmen</b>{@render marken()}
+    {:else if gewaehlt}{@render rueck()}<b>{gewaehlt.name}</b>{@render marken()}
+    {:else}{#if sucht}{@render suchen_()}{:else}{@render bereichswahl()}{/if}{@render marken()}{@render suchtaste()}{@render neutaste()}{/if}
+  </div>
 {/snippet}
 
 {#snippet zeile(s: Stimme)}
-  <div class="zeile" class:gewaehlt={!geraet.mobil && gewaehlt?.id === s.id} role="button" tabindex="0"
-       onclick={() => waehlen(s)} onkeydown={(k) => k.key === "Enter" && waehlen(s)}>
-    <span class="art"><i class="fa-solid fa-user"></i></span>
-    <div style="min-width:0"><div class="name">{s.name}</div>
-      <div class="meta">{[s.angaben?.sprache === "de" ? "Deutsch" : s.angaben?.sprache, s.dauer_s ? `${s.dauer_s.toFixed(1).replace(".", ",")} s` : "",
-        s.angaben?.herkunft?.art === "uebernommen" ? "übernommen aus der alten App" : s.angaben?.herkunft?.art === "hochgeladen" ? "hochgeladen" : "",
-        s.angaben?.bekannt_als.length ? `bekannt als ${s.angaben.bekannt_als.join(", ")}` : "", s.bereich === "katalog" ? "feste Stimme" : ""].filter(Boolean).join(" · ")}</div></div>
-    <span></span>
-    {#if s.bereich !== "katalog"}
-      <button class="rund" title={spielt === s.id ? "Anhalten" : "Probe anhören"} onclick={(k) => { k.stopPropagation(); anhoeren(s); }}>
-        <i class="fa-solid {spielt === s.id ? 'fa-pause' : 'fa-play'}"></i></button>
-    {:else}<span></span>{/if}
+  <div class={["vt-stimme", { gewaehlt: !geraet.mobil && gewaehlt?.id === s.id }]} role="button" tabindex="0" onclick={() => waehlen(s)} onkeydown={(k) => k.key === "Enter" && k.target === k.currentTarget && waehlen(s)}>
+    {#if s.bereich === "katalog"}<span class="vt-ohneprobe"><i class="fa-solid fa-user"></i></span>
+    {:else}<button class="wh-taste quadrat still" title={spielt === s.id ? "Stopp" : "Probe anhören"} aria-label={spielt === s.id ? "Stopp" : `Probe von ${s.name} anhören`} onclick={(k) => { k.stopPropagation(); anhoeren(s); }}><i class="fa-solid {spielt === s.id ? 'fa-stop' : 'fa-play'}"></i></button>{/if}
+    <span class="vt-name">{s.name}</span>
+    <span class="vt-bekannt" title={s.angaben?.bekannt_als.join(", ")}>{s.angaben?.bekannt_als.join(", ") ?? ""}</span>
+    <span class="vt-sprache">{SPRACHEN[s.angaben?.sprache ?? ""] ?? s.angaben?.sprache ?? ""}</span>
+    <span class="vt-laenge">{sekunden(s.dauer_s)}</span>
   </div>
 {/snippet}
 
-{#snippet kopfKnoepfe()}
-  <button class="knopf" title="Eine Probe mit dem Mikrofon aufnehmen" onclick={() => void aufnehmen()} disabled={aufnahme.laeuft || !!aufnahme.danach}>
-    <i class="fa-solid fa-circle-dot" style="color:var(--gefahr)"></i> Aufnehmen</button>
-  <button class="knopf primaer" onclick={() => datei?.click()}><i class="fa-solid fa-upload"></i> Hochladen</button>
-  <input type="file" accept="audio/*" hidden bind:this={datei} onchange={hochladen} />
-{/snippet}
-
-{#snippet segment()}
-  <span class="segment">
-    {#each [["privat", "Privat"], ["fremd", "Fremd"], ["katalog", "Katalog"]] as [b, t] (b)}
-      <button class:aktiv={bereich === b} onclick={() => wechseln(b as StimmBereich)}>{t}{bereich === b ? ` ${liste.length}` : ""}</button>
-    {/each}
-  </span>
-{/snippet}
-
-{#if aufnahme.laeuft || aufnahme.danach}
-  <div class="seiten-kopf"><h1>Probe aufnehmen</h1></div>
-  <div class="rollfeld rek-flaeche">
-    <Rekorder ort="Stimmen, Privat" {ablegen} onfertig={(m) => (meldung = m)}>
-      {#snippet danach(d)}
-        <p class="leer" style="text-align:left">Die Probe ist als Stimme unter Privat angelegt. Name, Bereich und Referenztext lassen sich dort ändern.</p>
-        <div class="knopfzeile"><button class="knopf primaer" onclick={() => danachFertig(d)}><i class="fa-solid fa-user"></i> Zur Stimme</button></div>
-      {/snippet}
-    </Rekorder>
-  </div>
-{:else if geraet.mobil}
-  {@render segment()}
-  {#if fehler}<div class="fehlertext">{fehler}</div>{/if}
-  {#if meldung}<p class="leer" style="padding:6px 4px">{meldung}</p>{/if}
-  {#if gewaehlt}
-    <div class="leiste-inhalt">{@render detail(gewaehlt)}</div>
-    <button class="knopf" style="width:100%; margin-top:10px" onclick={() => (gewaehltId = null)}><i class="fa-solid fa-chevron-left"></i> Alle Stimmen</button>
-  {:else}
-    <div class="t-liste" style="margin-top:12px">
-      {#each sichtbar as s (s.id)}
-        <div class="t-zeile" role="button" tabindex="0" onclick={() => waehlen(s)} onkeydown={(k) => k.key === "Enter" && waehlen(s)}><i class="fa-solid fa-user"></i>
-          <span class="t-text"><span class="t-name">{s.name}</span><span class="t-meta">{s.dauer_s ? `${s.dauer_s.toFixed(1).replace(".", ",")} s` : "feste Stimme"}</span></span>
-          {#if s.bereich !== "katalog"}<button class="rund" title={spielt === s.id ? "Anhalten" : "Probe anhören"}
-            onclick={(k) => { k.stopPropagation(); anhoeren(s); }}><i class="fa-solid {spielt === s.id ? 'fa-pause' : 'fa-play'}"></i></button>{/if}</div>
-      {:else}<div class="leer">Hier gibt es noch keine Stimme.</div>{/each}
+<input type="file" accept="audio/*" hidden bind:this={datei} onchange={hochladen} />
+<div class={["vt-platz", { hoch: geraet.mobil && !geraet.quer, quer: geraet.quer }]}>
+  {#if nimmtAuf}
+    <div class="wh-blatt vt-aufnahme">
+      <Rekorder ort="Stimmen, Privat" {ablegen} onfertig={(m) => (meldung = m)}>
+        {#snippet danach(d)}
+          <p>Die Probe liegt als Stimme unter Privat. Dort lassen sich Name, Bereich und Referenztext ändern.</p>
+          <button class="wh-taste an" onclick={() => void zurStimme(d)}><i class="fa-solid fa-user"></i>Zur Stimme</button>
+        {/snippet}
+      </Rekorder>
     </div>
-    <div class="knopfzeile" style="margin-top:14px">{@render kopfKnoepfe()}</div>
-  {/if}
-{:else}
-  <div class="geruest-innen">
-    <section class="seite">
-      <div class="seiten-kopf">
-        <h1>Stimmen</h1>
-        {@render segment()}
-        <label class="suche" style="min-width:180px"><i class="fa-solid fa-magnifying-glass"></i>
-          <input class="eingabe-roh" placeholder="Name suchen" bind:value={suche} /></label>
-        <span class="knopfzeile" style="margin-left:auto">{#if bereich !== "katalog"}{@render kopfKnoepfe()}{/if}
-          <button class="knopf nur-schmal" onclick={leisteOeffnen}><i class="fa-solid fa-table-columns"></i> Leiste</button></span>
-      </div>
-      <div class="rollfeld">
-        {#if bereich === "privat"}
-          <div class="hinweis-band"><i class="fa-solid fa-shield-halved"></i><span>Private Stimmen gehören Menschen aus deinem Umfeld: nutzbar nur für die Apps, die du in den Einstellungen erlaubst, nie für Öffentliches.</span></div>
-        {/if}
-        {#if fehler}<div class="fehlertext" style="margin-bottom:12px">{fehler}</div>{/if}
-        {#if meldung}<p class="leer" style="padding:6px 4px 14px; text-align:left">{meldung}</p>{/if}
-        {#each sichtbar as s (s.id)}{@render zeile(s)}{:else}<p class="leer">{suche ? "Niemand gefunden." : "Hier gibt es noch keine Stimme."}</p>{/each}
-      </div>
-    </section>
-    <Leiste>
+  {:else}
+    {#if !geraet.mobil}
+      <div class="vt-leiste">{@render bereichswahl()}{@render suchen_()}<div class="vt-gruppe">{@render neutasten()}</div></div>
+    {:else if geraet.quer && sucht && !gewaehlt}<div class="vt-suchzeile">{@render suchen_()}</div>{/if}
+    {#if fehler || stimmenListe.fehler[bereich]}<p class="vt-fehler" role="alert"><i class="fa-solid fa-triangle-exclamation"></i>{fehler || stimmenListe.fehler[bereich]}</p>{/if}
+    {#if meldung}<p class="vt-meldung" role="status">{meldung}<button class="wh-taste quadrat still" title="Schließen" aria-label="Schließen" onclick={() => (meldung = "")}><i class="fa-solid fa-xmark"></i></button></p>{/if}
+    <div class="vt-zwei">
+      {#if !geraet.mobil || !gewaehlt}
+        <div class={["wh-blatt vt-stimmen-liste", { telefon: geraet.mobil }]}>
+          {#each sichtbar as s (s.id)}{@render zeile(s)}{:else}<p class="vt-leer">{!stimmenListe.geladen ? "Lädt ..." : suche ? "Nichts gefunden." : "Noch keine Stimme."}</p>{/each}
+          {#if bereich === "privat"}<p class="vt-hinweis"><i class="fa-solid fa-shield-halved"></i>Nur für Apps, die du in den Einstellungen erlaubst, nie für Öffentliches.</p>{/if}
+        </div>
+      {/if}
       {#if gewaehlt}
-        <div class="leiste-kopf"><h2>{gewaehlt.name}</h2></div>
-        <div class="rollfeld leiste-inhalt">{@render detail(gewaehlt)}</div>
-      {:else}<div class="leiste-kopf"><h2>Keine Stimme gewählt</h2></div>{/if}
-    </Leiste>
-  </div>
-{/if}
+        {#key gewaehlt.id}<StimmeAngaben stimme={gewaehlt} spielt={spielt === gewaehlt.id} onanhoeren={anhoeren} ongespeichert={gespeichert} ongeloescht={geloescht} />{/key}
+      {:else if !geraet.mobil}<aside class="vt-karte"></aside>{/if}
+    </div>
+  {/if}
+  {#if geraet.quer && !nimmtAuf}
+    <div class="wh-querleiste">
+      {#if gewaehlt}{@render rueck()}
+      {:else}{@render neutaste()}{#each BEREICHE as [b, titel, symbol] (b)}<button class={["wh-taste quadrat", { an: bereich === b }]} title={titel} aria-label={titel} aria-pressed={bereich === b} onclick={() => zeigen(b)}><i class="fa-solid {symbol}"></i></button>{/each}{@render suchtaste()}{/if}
+    </div>
+  {/if}
+  {#if neuOffen && geraet.mobil}<Tafel titel="Neu" zeigen={false} klasse="vt-telefontafel" onschliessen={() => (neuOffen = false)}><div class="wh-telefon vt-stapel">{@render neutasten()}</div></Tafel>{/if}
+</div>

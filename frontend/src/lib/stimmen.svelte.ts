@@ -2,16 +2,19 @@
 // Klonstimmen. Eine Wahl hat einen Schlüssel ("katalog:<name>", "klon:<kennung>") wie im Backend; "katalog:" ohne Namen
 // ist die Vorgabe des Sprechdienstes.
 import * as api from "./api";
-import type { Stimme, StimmWahl } from "./typen";
+import type { Stimme, StimmBereich, StimmWahl } from "./typen";
 
-export const stimmenListe = $state({ katalog: [] as Stimme[], fremd: [] as Stimme[], privat: [] as Stimme[], geladen: false, fehler: "" });
+export const stimmenListe = $state({ katalog: [] as Stimme[], fremd: [] as Stimme[], privat: [] as Stimme[], geladen: false,
+  fehler: { katalog: "", fremd: "", privat: "" } as Record<StimmBereich, string> });
 
 export async function stimmenLaden(): Promise<void> {
-  const [k, f, p] = await Promise.allSettled([api.stimmen("katalog"), api.stimmen("fremd"), api.stimmen("privat")]);
-  stimmenListe.katalog = k.status === "fulfilled" ? k.value : [];
-  stimmenListe.fremd = f.status === "fulfilled" ? f.value : [];
-  stimmenListe.privat = p.status === "fulfilled" ? p.value : [];
-  stimmenListe.fehler = k.status === "rejected" ? (k.reason as Error).message : "";
+  const bereiche: StimmBereich[] = ["katalog", "fremd", "privat"];
+  const antworten = await Promise.allSettled(bereiche.map((b) => api.stimmen(b)));
+  bereiche.forEach((b, i) => {
+    const a = antworten[i];
+    stimmenListe[b] = a.status === "fulfilled" ? a.value : [];
+    stimmenListe.fehler[b] = a.status === "rejected" ? (a.reason as Error).message : "";
+  });
   stimmenListe.geladen = true;
 }
 
@@ -27,16 +30,19 @@ export function alsWahl(s: string): StimmWahl {
 
 export const VORGABE = "Vorgabe des Sprechdienstes";
 
-export function stimmOptionen(): { wert: string; titel: string; hinweis?: string }[] {
-  return [
-    { wert: "katalog:", titel: VORGABE },
-    ...stimmenListe.fremd.map((s) => ({ wert: `klon:${s.id}`, titel: `${s.name} · fremd` })),
-    ...stimmenListe.privat.map((s) => ({ wert: `klon:${s.id}`, titel: `${s.name} · privat` })),
-    ...stimmenListe.katalog.map((s) => ({ wert: `katalog:${s.name}`, titel: `${s.name} · Katalog` })),
-  ];
-}
+export interface Stimmoption { wert: string; titel: string; kurz: string }
 
-export function stimmName(w: StimmWahl | null | undefined): string {
-  const s = schluessel(w);
-  return stimmOptionen().find((o) => o.wert === s)?.titel ?? (w?.art === "katalog" ? (w.name ? `${w.name} · Katalog` : VORGABE) : "Klonstimme");
+/** Alle wählbaren Stimmen; eine gewählte, die nicht (mehr) in der Liste steht, kommt dazu, damit ihr Feld nie leer ist */
+export function stimmOptionen(gewaehlt?: StimmWahl | null): Stimmoption[] {
+  const option = (wert: string, name: string, woher: string) => ({ wert, titel: `${name} · ${woher}`, kurz: name });
+  const alle: Stimmoption[] = [
+    { wert: "katalog:", titel: VORGABE, kurz: "Vorgabe" },
+    ...stimmenListe.fremd.map((s) => option(`klon:${s.id}`, s.name, "fremd")),
+    ...stimmenListe.privat.map((s) => option(`klon:${s.id}`, s.name, "privat")),
+    ...stimmenListe.katalog.map((s) => option(`katalog:${s.name}`, s.name, "Katalog")),
+  ];
+  const wert = schluessel(gewaehlt);
+  if (!wert || alle.some((o) => o.wert === wert)) return alle;
+  const name = gewaehlt?.art === "katalog" ? gewaehlt.name! : "Klonstimme";
+  return [option(wert, name, stimmenListe.geladen ? "nicht da" : "lädt"), ...alle];
 }

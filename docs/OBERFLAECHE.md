@@ -1,0 +1,73 @@
+# Oberfläche: alt und neu
+
+Umbau nach dem Entwurf "Textbuch" (HELF-630): der Text steht im Mittelpunkt, Rollen haben Farben, die Einstellungen liegen in
+Farbfeldern. Diese Liste nennt jede Bedienung der Fassung 0.19.0 und ihren neuen Ort. Durchgespielt am Rechner (1280),
+am Telefon hochkant (390) und quer (844); gemessen in 1920, 1440, 1280, 1100, 900, 390 und 360 Pixeln, hell und dunkel.
+
+Tasten sind am Rechner überall 36 Pixel hoch, zweizeilige Felder 46. Am Telefon sind sie sichtbar 34 und tippbar 44.
+
+## Vertonungen
+
+| Bedienung | Rechner | Telefon hochkant | Telefon quer |
+|---|---|---|---|
+| Filter Alle, Vorlesen, Dialog, Zeitgenau mit Zahlen | Leiste oben | Trichter im Kopf | Trichter rechts |
+| Suche | Leiste oben | Kopf | Lupe rechts |
+| Neu in drei Arten | drei Tasten rechts oben | Plus im Kopf | Plus rechts |
+| Öffnen | Klick auf die Zeile oder Eingabetaste | Tippen | Tippen |
+| Ergebnis anhören und anhalten | Taste am Zeilenende | gleich | gleich |
+| Geänderte sprechen | Zeile öffnen, rote Taste | gleich | gleich |
+| Stand: läuft mit Prozent, wartet, offen, geändert, Hinweise, Fehler | eigene Spalte | in der Zeile | in der Zeile |
+| Stimmen, Ort, Dauer, geändert am | eigene Spalten, Ort ab 1440 | zweite Zeile, Ort in der Vertonung | wie hochkant |
+| Lange Liste | lädt beim Rollen nach | gleich | gleich |
+
+## Neu
+
+| Bedienung | Rechner | Telefon |
+|---|---|---|
+| Art wechseln | Reiter oben | Reiter im Kopf, quer rechts |
+| Name | Feld neben den Reitern | Fußzeile |
+| Stimme, Sprache, Sprechtempo, Format | Farbfelder | gleich |
+| Aufnahme auf, Sprechen auf (zeitgenau) | Farbfelder | gleich |
+| Stimme je Rolle | eigene Felder, sobald Rollen im Text stehen | gleich |
+| Text eingeben oder Datei wählen | Blatt, Taste Datei | Blatt, Ordner in der Fußzeile |
+| Dateiwahl mit Ordnerkette | Kette in der Leiste, dichte Liste | Liste, Zurück im Kopf |
+| Hinweis zur Übersetzung, Transkribieren | auf dem Blatt | gleich |
+| Vorschau: Sätze, Rollen, Dauer | Fußzeile | gleich |
+| Anlegen | Weiter | Weiter, quer als Pfeil |
+
+Neu dazu: das Sprechtempo lässt sich schon beim Anlegen einstellen.
+
+## Vertonung
+
+| Bedienung | Rechner | Telefon hochkant | Telefon quer |
+|---|---|---|---|
+| Sprechen, Geänderte sprechen, Fortschritt | rote Taste oben rechts | rote Taste im Kopf | rote Taste rechts |
+| Stimme je Rolle, Tempo, Format | Farbfelder oben, Tempo und Format als Tafel | Farbtaste, Tafel | gleich |
+| Satz ändern | Klick in den Satz | Tippen, Tasten unten | gleich |
+| Satz anhören, auch die alte Fassung | Taste in der Zeile | Satz antippen, Tasten unten | gleich |
+| Ab hier abspielen | Klick in die Wellenform | Satz antippen, Tasten unten | gleich |
+| Original | eigene Spalte | unter Mehr | eigene Taste rechts |
+| Filter geändert und Hinweise | oben | unter Mehr | unter Mehr |
+| Hinweise am Satz | eigene Spalte | hinter dem Satz | gleich |
+| Spieler mit Wellenform in Rollenfarben | unten | unten | unten |
+| 5 Sekunden zurück und vor | Tasten, Pfeiltasten | Wellenform | Wellenform |
+| Tempo der Wiedergabe | Taste am Spieler | unter Mehr | unter Mehr |
+| Datei speichern, in der Kellerwolke zeigen | Tasten am Spieler | unter Mehr | unter Mehr |
+| Bericht, Ergebnis, Quelle, Zeitspuren mit Legende | Taste Bericht | unter Mehr | unter Mehr |
+
+## Stimmen
+
+| Bedienung | Rechner | Telefon |
+|---|---|---|
+| Privat, Fremd, Katalog | Reiter oben | Reiter im Kopf, quer rechts |
+| Suche | Leiste oben | Lupe |
+| Probe anhören | Taste am Zeilenanfang | gleich |
+| Aufnehmen, Hochladen | Tasten rechts oben | Plus im Kopf, quer zwei Tasten |
+| Name, Bereich, Sprache, Bekannt als, Referenztext, Herkunft | Karte rechts | eigene Seite |
+| Speichern, nur nach einer Änderung | in der Karte | gleich |
+| In den Papierkorb | 1 Sekunde halten | gleich |
+
+## Überall
+
+- Hilfe: Fragezeichen im Kopf, am Telefon unter Mehr. Themen in `frontend/src/hilfe/`.
+- Schrift größer und kleiner, Hell, Dunkel und System, Protokoll, Einstellungen, Abmelden: wie bisher im Kopf der Schale.
