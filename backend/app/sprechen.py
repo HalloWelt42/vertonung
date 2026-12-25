@@ -15,7 +15,8 @@ from typing import Any
 from appkern.leitstelle import Dienst, Leitstelle
 from appkern.ton import ARBEIT
 
-SPRACHNAMEN = {"de": "german", "en": "english", "fr": "french", "es": "spanish", "it": "italian"}
+SPRACHNAMEN = {"de": "german", "en": "english", "fr": "french", "es": "spanish", "it": "italian", "pt": "portuguese",
+               "ru": "russian", "zh": "chinese", "ja": "japanese", "ko": "korean"}
 
 
 class KeineLeitstelle(Exception):

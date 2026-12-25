@@ -190,3 +190,20 @@ async def test_klonstimme_laufend_nimmt_den_schnellen_dienst(tmp_path: Path):
         assert len(b"".join(teile)) == 2 * int(24000 * len("Guten Tag.") / 15) and all(len(w) % 2 == 0 for w in teile)
         await dienst.sprechen("Guten Tag.", Klonstimme(probe, "Text der Probe"), "de", 1.0, tmp_path / "ziel.wav")
     assert schein.dienste == ["klon-8bit", "klon"]
+
+
+def test_saetze_ohne_leerraum_chinesisch_und_japanisch():
+    from app.saetze import GRENZE, saetze, stuecke
+    punkt, komma, zu = chr(0x3002), chr(0xFF0C), chr(0x300D)
+    text = f"\u6728\u5076{punkt}\u5386\u53f2{zu}\u6545\u4e8b{punkt}{zu}\u5f00\u59cb"
+    aus = saetze(text)
+    assert [text[x.von:x.bis] for x in aus] == [f"\u6728\u5076{punkt}", f"\u5386\u53f2{zu}\u6545\u4e8b{punkt}{zu}", "\u5f00\u59cb"]
+    lang = (("\u6728" * 30) + komma) * 10
+    teile = stuecke(lang)
+    assert all(len(t) <= GRENZE for t in teile) and "".join(teile).replace(" ", "") == lang
+    assert all(t.endswith(komma) for t in teile)          # geteilt am Komma, nicht mitten im Wort
+
+
+def test_sprachen_des_sprechmodells():
+    from app.sprechen import SPRACHNAMEN
+    assert set(SPRACHNAMEN) == {"de", "en", "fr", "es", "it", "pt", "ru", "zh", "ja", "ko"}

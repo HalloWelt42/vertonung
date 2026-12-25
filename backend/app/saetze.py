@@ -20,8 +20,13 @@ ABKUERZUNGEN = {
 }
 MONATE = {"januar", "februar", "märz", "april", "mai", "juni", "juli", "august", "september", "oktober", "november",
           "dezember", "jan", "feb", "mär", "apr", "jun", "jul", "aug", "sep", "sept", "okt", "nov", "dez"}
-_ENDE = re.compile("([.!?" + ELLIPSE + "]+)([" + re.escape(SCHLUSSZEICHEN) + "]*)(\\s+)")
-_TEILSATZ = re.compile(r"(?<=[,;:])\s+|(?<=\s-)\s+")   # nach Komma, Semikolon, Doppelpunkt, Gedankenstrich
+#: Chinesisch und Japanisch: Punkt, Ausrufe-, Fragezeichen beenden den Satz auch ohne Leerraum danach; Komma, Strichpunkt
+OST_ENDE = chr(0x3002) + chr(0xFF01) + chr(0xFF1F)
+OST_SCHLUSS = chr(0x300D) + chr(0x300F) + chr(0xFF09)
+OST_TEILSATZ = chr(0xFF0C) + chr(0x3001) + chr(0xFF1B) + chr(0xFF1A)
+_SCHLUSS = "[" + re.escape(SCHLUSSZEICHEN + OST_SCHLUSS) + "]*"
+_ENDE = re.compile("([.!?" + ELLIPSE + "]+(?=" + _SCHLUSS + "\\s)|[" + OST_ENDE + "]+)(" + _SCHLUSS + ")(\\s*)")
+_TEILSATZ = re.compile(r"(?<=[,;:])\s+|(?<=\s-)\s+|(?<=[" + OST_TEILSATZ + r"])\s*")   # Komma, Semikolon, Doppelpunkt, Gedankenstrich
 
 
 @dataclass(frozen=True)
