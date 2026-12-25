@@ -22,5 +22,5 @@
   }
 </script>
 
-<Schale {bereiche} fassung={__APP_FASSUNG__} {oeffnen} form="kopf" kopfNavigation="flach" praegung="schlicht" schriftzug="Vertonung" marke="/favicon.svg"
+<Schale {bereiche} fassung={__APP_FASSUNG__} {oeffnen} form="kopf" kopfNavigation="flach" praegung="schlicht" schriftzug="Vertonung" marke="/symbol-frei.svg"
         ansicht={{ schrift: "mittel" }} telefonQuer={["vertonen", "vertonen/*", "stimmen", "stimmen/*"]} telefonDicht hilfe />

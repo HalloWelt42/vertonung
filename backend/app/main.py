@@ -24,7 +24,7 @@ from .teile import Teile
 def app_bauen(daten: Path, transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
     """`transport` nur für Tests (Kellerwolke und Leitstelle nachgestellt)."""
     geruest = Geruest(name="Vertonung", kennung="vertonung", rolle="macht aus Text Sprache", symbol="fa-microphone",
-                      symbolbild="/favicon.svg", fassung=FASSUNG, daten=daten, einstellungen=AppEinstellungen,
+                      symbolbild="/symbol-frei.svg", fassung=FASSUNG, daten=daten, einstellungen=AppEinstellungen,
                       oberflaeche=WURZEL / "frontend" / "dist", transport=transport, gleichzeitig=2,
                       angebote=ANGEBOTE)
     teile = Teile(geruest)
