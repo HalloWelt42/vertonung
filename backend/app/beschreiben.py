@@ -41,8 +41,9 @@ def dienst(e: Werte, erg: Werte | None) -> list[Angabe]:
     stimme = e.get("stimme") or {}
     # die Kennung einer eigenen Stimme sagt nichts; ihr Name steht im Plan
     name = "aus der Aufnahme" if e.get("stimmen") == "original" else stimme.get("name") or ("eigene Stimme" if stimme.get("knoten_id") else "Vorgabe")
+    von, nach = _sprache(e.get("ausgangssprache")), _sprache(e.get("sprache"))
     return _zeilen("eingabe", ("Von", e.get("von")), ("Aufnahme", e.get("name")),
-                   ("Sprache", f"{_sprache(e.get('ausgangssprache'))} nach {_sprache(e.get('sprache'))}"), ("Stimme", name)) + _gesprochen(erg)
+                   ("Sprache", nach if von == nach else f"{von} nach {nach}"), ("Stimme", name)) + _gesprochen(erg)
 
 
 def vertonen(e: Werte, erg: Werte | None) -> list[Angabe]:
