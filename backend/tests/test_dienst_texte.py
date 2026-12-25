@@ -47,9 +47,9 @@ def teile(mit_transkript: bool = True, abschnitte=()):
     return SimpleNamespace(zugang=lambda: zugang, plaene=Plaene(abschnitte))
 
 
-def ablage(weitergegeben: bool) -> Ablage:
+def ablage(transkribiert: bool) -> Ablage:
     return Ablage(auftrag_id="a1", haupt_id=uuid4(), app="Nachvertoner", behalten=False, plan_id=uuid4(),
-                  frist_bis=datetime.now(UTC), transkription_anfrage="anfrage-1" if weitergegeben else None)
+                  frist_bis=datetime.now(UTC), transkription="auftrag-1" if transkribiert else None)
 
 
 def auftrag(zustand: str) -> Auftrag:
@@ -59,26 +59,26 @@ def auftrag(zustand: str) -> Auftrag:
 
 async def test_transkript_schon_waehrend_des_laufs_und_nach_fehler():
     for zustand in ("laeuft", "fehler", "abgebrochen"):
-        t = await texte(teile(), ablage(weitergegeben=True), auftrag(zustand))
+        t = await texte(teile(), ablage(transkribiert=True), auftrag(zustand))
         assert t.transkript is not None and t.transkript.sprache == "en", zustand
         assert [(s.text, s.sprecher) for s in t.transkript.segmente] == [("Good evening.", "Host")]
         assert t.uebersetzung is None                        # Zeiten der neuen Tonspur stehen erst am Ende fest
 
 
 async def test_noch_kein_transkript_heisst_leer():
-    t = await texte(teile(mit_transkript=False), ablage(weitergegeben=True), auftrag("laeuft"))
+    t = await texte(teile(mit_transkript=False), ablage(transkribiert=True), auftrag("laeuft"))
     assert t.transkript is None and t.uebersetzung is None
 
 
 async def test_mitgeschickter_text_kommt_nicht_zurueck():
-    t = await texte(teile(), ablage(weitergegeben=False), auftrag("laeuft"))
+    t = await texte(teile(), ablage(transkribiert=False), auftrag("laeuft"))
     assert t.transkript is None
 
 
 async def test_uebersetztes_vorab_waehrend_des_laufs():
     plan = [abschnitt(1, "Guten Abend.", True), abschnitt(2, "Good evening.", False)]
-    t = await texte(teile(abschnitte=plan), ablage(weitergegeben=False), auftrag("laeuft"))
+    t = await texte(teile(abschnitte=plan), ablage(transkribiert=False), auftrag("laeuft"))
     assert t.uebersetzung is None and t.vorab is not None
     assert (t.vorab.sprache, [(x.start, x.text) for x in t.vorab.segmente]) == ("de", [(1.0, "Guten Abend.")])
-    assert (await texte(teile(abschnitte=plan[1:]), ablage(weitergegeben=False), auftrag("laeuft"))).vorab is None
-    assert (await texte(teile(abschnitte=plan), ablage(weitergegeben=False), auftrag("fehler"))).vorab is None
+    assert (await texte(teile(abschnitte=plan[1:]), ablage(transkribiert=False), auftrag("laeuft"))).vorab is None
+    assert (await texte(teile(abschnitte=plan), ablage(transkribiert=False), auftrag("fehler"))).vorab is None

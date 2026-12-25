@@ -7,11 +7,12 @@ from pydantic import Field, field_validator
 
 from appkern.app import Grundeinstellungen
 
+from .transkription.einstellungen import TranskriptionsEinstellungen
+
 SPRECHEN = {"gruppe": "Sprechen"}
 ZEITGENAU = {"gruppe": "Zeitgenau"}
 ERGEBNIS = {"gruppe": "Ergebnis"}
 STIMMEN = {"gruppe": "Stimmen"}
-VERBUND = {"gruppe": "Verbund"}
 TECHNIK = {"gruppe": "Technik"}
 
 SPRACHEN = {"de": "Deutsch", "en": "Englisch", "fr": "Französisch", "es": "Spanisch", "it": "Italienisch"}
@@ -25,7 +26,7 @@ UEBERSETZEN_VORGABE = "qwen/qwen3-next-80b"
 FORMATE = {"mp3": "MP3 mono 24 kHz", "wav": "WAV mono 24 kHz", "flac": "FLAC mono 24 kHz", "ogg": "OGG Opus mono 24 kHz"}
 
 
-class AppEinstellungen(Grundeinstellungen):
+class AppEinstellungen(TranskriptionsEinstellungen, Grundeinstellungen):
     sprache: Sprache = Field("de", title="Sprache", json_schema_extra={**SPRECHEN, "beschriftungen": SPRACHEN},
                              description="In welcher Sprache gesprochen wird; Vorgabe für neue Vertonungen.")
     stimme_vorgabe: str = Field("", title="Stimme ab Werk", json_schema_extra=SPRECHEN,
@@ -43,8 +44,8 @@ class AppEinstellungen(Grundeinstellungen):
                                                    "Assistenten). Er muss schneller rechnen, als gesprochen wird, sonst "
                                                    "stockt die Wiedergabe.")
     dienst_hoeren: str = Field("klangwerk-hoeren", title="Dienst zum Hören", json_schema_extra=SPRECHEN,
-                               description="Hört den Referenztext einer Stimme heraus, wenn keiner angegeben ist, und "
-                                           "prüft die Aussprache.")
+                               description="Macht aus Ton Text mit Wortzeiten: für Transkripte und Notizen, für den "
+                                           "Referenztext einer Stimme und zum Prüfen der Aussprache.")
     dienst_ton: str = Field("klangwerk-ton", title="Tondienst", json_schema_extra=SPRECHEN,
                             description="Misst, blendet, staucht, mischt und kodiert jeden Ton der Vertonung. Gerechnet wird "
                                         "auf dem Mac, nie hier.")
@@ -108,10 +109,6 @@ class AppEinstellungen(Grundeinstellungen):
 
     probe_min_s: float = Field(6.0, ge=3.0, le=15.0, title="Probe mindestens", json_schema_extra={**STIMMEN, "einheit": "s"},
                                description="Kürzere Stellen ergeben keine Klonstimme.")
-
-    transkription_app: str = Field("Transkription", title="Transkription", json_schema_extra=VERBUND,
-                                   description="Die Transkription unter den Apps der Kellerwolke. Liegt neben einer Aufnahme "
-                                               "kein Transkript, gibt die Vertonung das Transkribieren dorthin weiter.")
 
     zwischenspeicher_gb: int = Field(5, ge=1, le=100, title="Speicher für gesprochene Abschnitte",
                                      json_schema_extra={**TECHNIK, "einheit": "GB"},

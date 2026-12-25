@@ -19,6 +19,7 @@ from .. import planen
 from ..arten import VertonenEingabe
 from ..modell.plan import Plan, Quelle, Stand, StimmWahl, Ziel
 from ..teile import Teile
+from ..transkription.arten import TranskribierenEingabe
 from ..verzeichnis import Eintrag, Seite
 
 UNTERTITEL = (".srt", ".vtt")
@@ -191,11 +192,11 @@ def router(teile: Teile) -> APIRouter:
     @r.post("/quelle/{knoten_id}/transkribieren")
     async def transkribieren_lassen(knoten_id: UUID, anfrage: UUID | None = None, sprache: str | None = None,
                                     konto: Konto = g.pflicht) -> dict:
-        """Kein Transkript neben der Aufnahme: das Transkribieren an die Transkription weitergeben (eine Anfrage der
-        Kellerwolke an sie; das Transkript kommt neben die Aufnahme). `sprache`: die der Aufnahme, ohne erkennen."""
-        neu = await teile.zugang(anfrage).weitergeben(teile.einstellungen.transkription_app, "transkribieren", knoten_id,
-                                                      {"sprache": sprache or "auto"})
-        return {"anfrage": str(neu.anfrage.id)}
+        """Kein Transkript neben der Aufnahme: sie als Auftrag transkribieren (das Transkript kommt neben die Aufnahme).
+        `sprache`: die der Aufnahme, ohne erkennen."""
+        quelle = await teile.zugang(anfrage).knoten(knoten_id)
+        eingabe = TranskribierenEingabe(quelle_id=knoten_id, anfrage_id=anfrage, sprache=sprache or "auto", von=von(konto))
+        return {"auftrag": (await g.auftraege.einreihen("transkribieren", eingabe, titel=quelle.name)).id}
 
     @r.get("/quelle/{knoten_id}/plan")
     async def plan_zur_datei(knoten_id: UUID, anfrage: UUID | None = None) -> dict:

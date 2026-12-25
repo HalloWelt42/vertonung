@@ -18,6 +18,7 @@ from appkern.kellerwolke import Kellerwolke, KellerwolkeFehler, NichtGefunden
 from appkern.leitstelle import LeitstellenFehler, hoeren
 from appkern.ton import TonDienst
 
+from .ablage import orte
 from .ablage.plaene import Plaene
 from .ablage.stimmen import KeineKellerwolke, Stimmen, zugang
 from .dienstablage import Ablage, DienstAblage
@@ -27,6 +28,7 @@ from .modell.plan import StimmWahl
 from .modell.stimme import Stimme
 from .sprechen import Dienstnamen, Gewaehlt, Katalogstimme, KeineLeitstelle, Klonstimme, Sprechdienst, mit_modus
 from .tempo import Sprechtempo
+from .transkription.teile import Teile as Transkription
 from .verzeichnis import Verzeichnis
 from .werk.werk import Werk
 
@@ -88,8 +90,8 @@ class Teile(Begleiter):
         geruest.einstellungen.anbieten("stimme_vorgabe", self.katalog_angebot)
         geruest.einstellungen.anbieten("ersatzstimme", self.katalog_angebot)
         geruest.einstellungen.anbieten("private_stimmen_fuer", self.freigabe_angebot)
-        geruest.einstellungen.anbieten("transkription_app", geruest.kellerwolke_apps_angebot())
         self.ton = TonDienst(lambda: geruest.leitstelle, lambda: e().dienst_ton)     # Tonarbeit nur auf dem Mac
+        self.transkription = Transkription(geruest, ausgenommen=(orte.DIENST,))
         self._fristen: asyncio.Task | None = None
         self._zahlen: asyncio.Task | None = None
         self.dienst = Sprechdienst(lambda: geruest.leitstelle, lambda: Dienstnamen(e().dienst_sprechen, e().dienst_klonen, e().dienst_klonen_laufend))

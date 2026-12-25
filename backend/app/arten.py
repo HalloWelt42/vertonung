@@ -30,6 +30,11 @@ from .uebersetzen import knapper_fassen, plan_uebersetzen, zu_lang
 from .werk.werk import ziel_format
 from .geduld import Geduld, GeduldigeLeitstelle
 
+# Ein Dienstauftrag wartet auf das Transkribieren seiner Aufnahme, einen eigenen Auftrag: es laufen immer weniger
+# Dienstaufträge als Aufträge zugleich, sonst warteten alle Plätze auf einen, der keinen mehr bekommt.
+GLEICHZEITIG = 4
+DIENST_HOECHSTENS = 2
+
 KOPF_BYTES = 4 * 1024 * 1024      # zum Messen des Quellformats reicht meist der Anfang der Datei
 
 
@@ -191,7 +196,7 @@ def arten(teile: Teile) -> list[Art]:
               Phase(schluessel="ablegen", titel="Ablegen", symbol="cloud-arrow-up")]
     return [
         Art("dienst_vertonen", "Vertonen für eine App", dienst_vertonen, eingabe=DienstEingabe, fortsetzbar=True,
-            nach_neustart="fortsetzen", phasen=phasen),
+            nach_neustart="fortsetzen", phasen=phasen, hoechstens=DIENST_HOECHSTENS),
         Art("vertonen", "Vertonen", vertonen, eingabe=VertonenEingabe, fortsetzbar=True, nach_neustart="fortsetzen",
             phasen=phasen),
     ]

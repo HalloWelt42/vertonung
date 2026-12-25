@@ -1,7 +1,7 @@
 """Vertonung als Dienst für andere Apps (vor allem TubeVault über ihren Nachvertoner): eine Aufnahme kommt mit Sprachen,
 Stimme und auf Wunsch schon mit Segmenten; sie liegt danach in der Kellerwolke unter `Dienst/<App>` im Zweig der
-Vertonung, Segmente als Transkript daneben. Ein Auftrag erledigt den Rest: fehlt der Text, gibt er das Transkribieren
-an die Transkription weiter und wartet auf ihr Transkript; dann Plan zeitgenau (mit Übersetzung, wenn die Sprachen
+Vertonung, Segmente als Transkript daneben. Ein Auftrag erledigt den Rest: fehlt der Text, lässt er die
+Aufnahme transkribieren und wartet darauf; dann Plan zeitgenau (mit Übersetzung, wenn die Sprachen
 abweichen), sprechen, Ergebnis neben die Aufnahme. `texte` bietet dem Sender an, was dabei an Text entsteht: das
 Transkript der Quelle, sobald es da ist (wenn die Vertonung es transkribieren ließ), und nach dem Ende den Text der
 neuen Tonspur an seinen Zeiten."""
@@ -10,14 +10,13 @@ from __future__ import annotations
 
 import asyncio
 import json
-import time
 from datetime import UTC, datetime
 from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field
 
-from appkern.auftraege import Auftrag, Kontext
+from appkern.auftraege import Auftrag, AuftragAbgebrochen, Kontext
 
 from . import originalstimmen, planen
 from .ablage import orte
@@ -25,15 +24,15 @@ from .dienstablage import Ablage
 from .geduld import Geduld
 from .modell.plan import Klonmodus, Quelle, StimmWahl, Ziel
 from .teile import Teile
+from .transkription.arten import TranskribierenEingabe
 from .werk.zeitlage import spannen
 
 TEXTROLLEN = ("transkript", "untertitel", "untertitel_vtt")
-WARTEN_S = 15
-HOECHSTENS_WARTEN_S = 6 * 3600
+WARTEN_S = 3
 
 
 class TranskriptionGescheitert(Exception):
-    """Die weitergegebene Anfrage an die Transkription endete ohne Transkript."""
+    """Das Transkribieren der Aufnahme endete ohne Transkript."""
 
 
 class DienstSegment(BaseModel):
@@ -57,7 +56,7 @@ class DienstEingabe(BaseModel):
 
 def transkript_aus_segmenten(name: str, haupt_id: UUID, pfad: str, segmente: list[DienstSegment], sprache: str | None,
                              app: str) -> bytes:
-    """Ein Transkript im Format der Transkription (`transkript/1`), damit es auch dort lesbar ist."""
+    """Ein Transkript im gemeinsamen Format (`transkript/1`), lesbar für alle Apps."""
     namen = list(dict.fromkeys(s.sprecher or "Sprecher" for s in segmente))
     kennung = {n: f"s{i + 1}" for i, n in enumerate(namen)}
     jetzt = datetime.now(UTC).isoformat()
@@ -71,21 +70,28 @@ def transkript_aus_segmenten(name: str, haupt_id: UUID, pfad: str, segmente: lis
     return json.dumps(t, ensure_ascii=False, indent=1).encode("utf-8")
 
 
-async def transkript_abwarten(kw, haupt_id, anfrage_id: str, seit: float, k: Kontext, takt_s: float = WARTEN_S):
-    """Bis das Transkript neben der Aufnahme liegt; scheitert die Anfrage an die Transkription, sofort mit ihrer
-    Meldung (den Stand der weitergegebenen Anfrage liest die Kellerwolke ab 0.86.1)."""
-    while True:
-        text = next((b for b in await kw.begleiter(haupt_id) if b.rolle in TEXTROLLEN), None)
-        if text is not None:
-            return text
-        await k.pruefen()
-        if time.time() - seit > HOECHSTENS_WARTEN_S:
-            raise TimeoutError("Die Transkription hat in sechs Stunden kein Transkript geliefert")
-        anfrage = await kw.anfrage(anfrage_id)
-        if anfrage.zustand in ("fehler", "abgebrochen"):
-            raise TranskriptionGescheitert(f"Transkription: {anfrage.meldung or anfrage.zustand}")
-        await k.fortschritt(None, f"Transkription: {anfrage.meldung or 'wartet'}", phase="vorbereiten")
+async def transkribieren_lassen(teile: Teile, k: Kontext, eingabe: TranskribierenEingabe, name: str, takt_s: float = WARTEN_S) -> None:
+    """Die Aufnahme als eigenen Auftrag transkribieren und auf ihn warten; seine Schritte stehen im wartenden Auftrag. Er
+    wird gemerkt: Nach einem Neustart wartet der Auftrag auf denselben. Scheitert er, gilt seine Meldung; wird der
+    wartende abgebrochen, endet auch er. Damit er immer einen Platz bekommt, laufen von den wartenden Arten weniger, als
+    Aufträge zugleich laufen dürfen (`arten.DIENST_HOECHSTENS`)."""
+    auftraege = teile.geruest.auftraege
+    if not k.zwischenstand.get("transkription"):
+        neu = await auftraege.einreihen("transkribieren", eingabe, titel=name)
+        await k.merken(transkription=neu.id)
+        await teile.dienstablage.transkription_merken(k.auftrag_id, neu.id)
+    kennung = k.zwischenstand["transkription"]
+    while (a := await auftraege.holen(kennung)).zustand in ("wartet", "laeuft"):
+        try:
+            await k.pruefen()
+        except AuftragAbgebrochen:
+            await auftraege.abbrechen(kennung)
+            raise
+        await k.fortschritt(None, f"Transkribieren: {a.schritt or 'wartet'}", phase="vorbereiten")
         await asyncio.sleep(takt_s)
+    if a.zustand != "fertig":
+        await k.merken(transkription=None)       # Wiederholen beginnt das Transkribieren neu
+        raise TranskriptionGescheitert(f"Transkribieren: {a.fehler or a.zustand}")
 
 
 async def dienst_ausfuehren(teile: Teile, k: Kontext) -> dict:
@@ -98,15 +104,13 @@ async def dienst_ausfuehren(teile: Teile, k: Kontext) -> dict:
     haupt = await kw.knoten(e.haupt_id)
     text = next((b for b in await kw.begleiter(haupt.id) if b.rolle in TEXTROLLEN), None)
     if text is None:
-        if "weitergegeben" not in k.zwischenstand:
-            optionen = {"sprache": e.ausgangssprache or "auto"}
-            if e.stimmen == "original":
-                optionen["sprecher"] = "trennung"     # Originalstimmen brauchen Sprecher und Wortzeiten
-            neu = await kw.weitergeben(teile.einstellungen.transkription_app, "transkribieren", haupt.id, optionen)
-            await k.merken(weitergegeben=str(neu.anfrage.id), seit=time.time())
-            await teile.dienstablage.transkription_merken(k.auftrag_id, neu.anfrage.id)
-        text = await transkript_abwarten(kw, haupt.id, k.zwischenstand["weitergegeben"],
-                                         float(k.zwischenstand.get("seit", time.time())), k)
+        eingabe = TranskribierenEingabe(quelle_id=haupt.id, name=e.name, sprache=e.ausgangssprache or "auto", von=e.von,
+                                        # Originalstimmen brauchen Sprecher und Wortzeiten
+                                        sprecher="trennung" if e.stimmen == "original" else None)
+        await transkribieren_lassen(teile, k, eingabe, e.name)
+        text = next((b for b in await kw.begleiter(haupt.id) if b.rolle in TEXTROLLEN), None)
+        if text is None:
+            raise TranskriptionGescheitert("Das Transkribieren endete ohne Transkript neben der Aufnahme")
     plan_id = k.zwischenstand.get("plan_id")
     if plan_id is None:
         inhalt = (await kw.lesen_ganz(text.id)).decode("utf-8", "replace")
@@ -165,13 +169,13 @@ class Texte(BaseModel):
 
 async def texte(teile: Teile, a: Ablage, auftrag: Auftrag) -> Texte:
     """Was ein Dienstauftrag an Text hat, zu holen vor `abgeholt` (danach liegt alles im Papierkorb): das Transkript,
-    sobald die Transkription es neben die Aufnahme gelegt hat (auch wenn der Auftrag danach scheitert), den Text der
+    sobald es neben der Aufnahme liegt (auch wenn der Auftrag danach scheitert), den Text der
     neuen Tonspur erst, wenn der Auftrag fertig ist (vorher stehen seine Zeiten nicht fest); bis dahin `vorab`, was schon
     übersetzt ist."""
     kw = teile.zugang()
     ergebnis = auftrag.ergebnis or {}
     transkript = None
-    if a.transkription_anfrage is not None:
+    if a.transkription is not None:
         b = next((x for x in await kw.begleiter(a.haupt_id) if x.rolle == "transkript"), None)
         if b is not None:
             t = json.loads((await kw.lesen_ganz(b.id)).decode("utf-8", "replace"))

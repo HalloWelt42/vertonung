@@ -9,11 +9,13 @@ from ..ablage.plaene import Unlesbar
 from ..ablage.stimmen import KeineKellerwolke, ProbeZuKurz
 from ..sprechen import KeineLeitstelle
 from ..teile import KeinRechtAufStimme, Teile
+from ..transkription import api as transkription_api
 from . import dienst, inhalt, plaene, sprechen, stimmen
 
 
 def einbinden(app: FastAPI, teile: Teile) -> None:
     fehler_behandeln(app, {KeineKellerwolke: 503, KeineLeitstelle: 503, Unlesbar: 422, ProbeZuKurz: 422,
-                           KeinRechtAufStimme: 403})
+                           KeinRechtAufStimme: 403, **transkription_api.FEHLER})
     for modul in (stimmen, plaene, sprechen, inhalt, dienst):
         app.include_router(modul.router(teile))
+    transkription_api.einbinden(app, teile.transkription)
