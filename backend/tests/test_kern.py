@@ -51,6 +51,59 @@ def test_plan_vorlesen_und_stand():
         aus_text("leer", "  \n ", SERENA)
 
 
+def test_aeltere_sprachausgabe_ist_nicht_geaendert(monkeypatch):
+    from app.modell import plan as modell
+
+    plan = aus_text("Brief", "Um 9 Uhr kommen 3 Gäste.", SERENA)
+    a, rolle = plan.abschnitte[0], plan.rolle("r1")
+    angaben = [rolle.stimme.schluessel, "1.000", "de"]
+    for frueher in (modell.pruefsumme(a.text, *angaben), modell.pruefsumme(a.gesprochen("de").strip(), *angaben)):
+        a.gesprochen_als = frueher                 # Rechnung vom 18.10.2026 und die bis 19.11.2026
+        assert plan.stand(a) == "veraltet" and len(plan.zu_sprechen()) == len(plan.veraltet()) == 1
+    a.gesprochen_als = a.soll(rolle, "de")
+    monkeypatch.setattr(modell, "SYNTHESEFASSUNG", "3")
+    assert plan.stand(a) == "geaendert"            # die bisherige Fassung ist nicht eingetragen
+    monkeypatch.setattr(modell, "FRUEHERE_SYNTHESEFASSUNGEN", ("2",))
+    assert plan.stand(a) == "veraltet"
+    a.text = "Um 9 Uhr kommen 4 Gäste."
+    assert plan.stand(a) == "geaendert" and not plan.veraltet()
+    a.text, rolle.tempo = "Um 9 Uhr kommen 3 Gäste.", 1.2
+    assert plan.stand(a) == "geaendert"
+
+
+async def test_verzeichnis_rechnet_aeltere_eintraege_nach(tmp_path):
+    from uuid import uuid4
+
+    from appkern.datenbank import Datenbank
+
+    from app.modell.plan import pruefsumme
+    from app.verzeichnis import STUFEN, Verzeichnis
+
+    plan = aus_text("Brief", "Erster Satz. Zweiter Satz.", SERENA)
+    for a in plan.abschnitte:
+        a.gesprochen_als = pruefsumme(a.text, plan.rolle("r1").stimme.schluessel, "1.000", "de")
+    kennung, haupt = uuid4(), uuid4()
+    db = Datenbank(tmp_path / "v.sqlite")
+    await db.oeffnen()
+    await db.einrichten("verzeichnis", STUFEN[:1])  # Bestand vor der Änderung: gesprochen, nichts offen
+    await db.ausfuehren("INSERT INTO plan (id, name, art, haupt_id, haupt_pfad, rollen, abschnitte, offen, hinweise, geaendert_am) "
+                        "VALUES (?,?,?,?,?,?,?,?,?,?)", (str(kennung), "Brief", "vorlesen", str(haupt), "Brief.md", "[]", 2, 0, 0,
+                                                         plan.geaendert_am.isoformat()))
+    v = Verzeichnis(db)
+    await v.einrichten()
+    assert [e.id for e in await v.nachzurechnen()] == [kennung]
+    await v.nachrechnen(plan, kennung)
+    e = await v.eintrag(kennung)
+    assert (e.offen, e.veraltet) == (2, 2) and await v.nachzurechnen() == []
+    plan.abschnitte[0].text = "Neu."
+    await v.nachrechnen(plan, kennung)              # schon nach heutiger Rechnung: bleibt
+    assert (await v.eintrag(kennung)).veraltet == 2
+    await v.eintragen(plan, kennung, haupt, "Brief.md", {})
+    e = await v.eintrag(kennung)
+    assert (e.offen, e.veraltet) == (2, 1)
+    await db.schliessen()
+
+
 def test_plan_dialog():
     text = "Erzähler: Es ist kurz nach Mitternacht.\nMara: Hast du das gehört?\nDa war jemand.\nJonas: Das war der Wind."
     plan = aus_dialog("Szene", text, {"Mara": AIDEN}, SERENA)

@@ -5,7 +5,8 @@ import * as api from "./api";
 import { laufText } from "./laufend.svelte";
 import type { Abschnitt, Plan, PlanAntwort, Rolle, Stand, StimmWahl } from "./typen";
 
-export type Satzfilter = "alle" | "geaendert" | "hinweis";
+export type Satzfilter = "alle" | "geaendert" | "veraltet" | "hinweis";
+export const AELTER = "Unverändert, aber mit einer älteren Sprachausgabe gesprochen";
 export interface Satzhinweis { text: string; titel?: string; ernst: boolean }
 
 const AUSSPRACHE_HINWEIS = 0.15;      // wie im Server (modell/plan.py)
@@ -61,10 +62,16 @@ export class Planwerk {
   readonly rollen = $derived<Map<string, Rolle>>(new Map((this.plan?.rollen ?? []).map((r) => [r.kennung, r])));
   readonly #staende = $derived(new Map((this.antwort?.staende ?? []).map((s) => [s.nr, s])));
   readonly offen = $derived((this.antwort?.staende ?? []).filter((s) => s.stand !== "gesprochen").length);
+  readonly veraltet = $derived((this.antwort?.staende ?? []).filter((s) => s.stand === "veraltet").length);
+  /** vom Nutzer geändert oder noch nie gesprochen */
+  readonly geaendert = $derived(this.offen - this.veraltet);
   readonly hinweise = $derived((this.antwort?.staende ?? []).filter((s) => s.hinweis).length);
   readonly saetze = $derived((this.plan?.abschnitte ?? []).filter((a) => {
     const s = this.#staende.get(a.nr);
-    return this.filter === "alle" || (this.filter === "hinweis" ? !!s?.hinweis : s?.stand !== "gesprochen");
+    if (this.filter === "alle") return true;
+    if (this.filter === "hinweis") return !!s?.hinweis;
+    if (this.filter === "veraltet") return s?.stand === "veraltet";
+    return s?.stand !== "gesprochen" && s?.stand !== "veraltet";
   }));
   /** von, bis und Farbe jedes Satzes im Ergebnis: für die Wellenform und die Stelle der Wiedergabe */
   readonly lage = $derived.by(() => {

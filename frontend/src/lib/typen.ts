@@ -3,7 +3,7 @@
 export type Bereich = "privat" | "fremd";
 export type StimmBereich = Bereich | "katalog";
 export type Art = "vorlesen" | "dialog" | "zeitgenau";
-export type Stand = "offen" | "gesprochen" | "geaendert";
+export type Stand = "offen" | "gesprochen" | "veraltet" | "geaendert";   // veraltet: unverändert, ältere Sprachausgabe
 export type Weg = "frei" | "luecke" | "gestaucht" | "geschoben";
 export type Format = "mp3" | "wav" | "flac" | "ogg";
 
@@ -116,7 +116,8 @@ export interface Eintrag {
   anfrage_id: string | null;
   rollen: { name: string; stimme: string }[];
   abschnitte: number;
-  offen: number;
+  offen: number;          // neu zu sprechen, einschließlich veraltet
+  veraltet: number;
   hinweise: number;
   ergebnis_id: string | null;
   ergebnis_pfad: string | null;

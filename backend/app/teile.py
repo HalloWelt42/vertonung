@@ -91,6 +91,7 @@ class Teile(Begleiter):
         geruest.einstellungen.anbieten("transkription_app", geruest.kellerwolke_apps_angebot())
         self.ton = TonDienst(lambda: geruest.leitstelle, lambda: e().dienst_ton)     # Tonarbeit nur auf dem Mac
         self._fristen: asyncio.Task | None = None
+        self._zahlen: asyncio.Task | None = None
         self.dienst = Sprechdienst(lambda: geruest.leitstelle, lambda: Dienstnamen(e().dienst_sprechen, e().dienst_klonen, e().dienst_klonen_laufend))
 
     async def starten(self) -> None:
@@ -98,10 +99,12 @@ class Teile(Begleiter):
         await self.tempo.einrichten()
         await self.dienstablage.einrichten()
         self._fristen = asyncio.create_task(self._fristen_wahren())
+        self._zahlen = asyncio.create_task(self._zahlen_nachrechnen())
 
     async def stoppen(self) -> None:
-        if self._fristen:
-            self._fristen.cancel()
+        for lauf in (self._fristen, self._zahlen):
+            if lauf:
+                lauf.cancel()
 
     async def dienst_wegraeumen(self, a: Ablage) -> None:
         """Aufnahme eines Dienstauftrags samt Begleitern (Transkript, Plan, Ergebnis) in den Papierkorb der Kellerwolke,
@@ -114,6 +117,16 @@ class Teile(Begleiter):
             await self.verzeichnis.entfernen(a.plan_id)
             shutil.rmtree(self.speicher(a.plan_id), ignore_errors=True)
         await self.dienstablage.austragen(a.auftrag_id)
+
+    async def _zahlen_nachrechnen(self) -> None:
+        """Einmal nach dem Start: Einträge, deren Zahlen nach einer älteren Synthesefassung gerechnet sind, aus ihren
+        Plänen nachrechnen (HELF-644). Was sich nicht lesen lässt (etwa eine geschlossene Anfrage), bleibt, wie es ist."""
+        for e in await self.verzeichnis.nachzurechnen():
+            try:
+                plan, _ = await self.plaene_fuer(e.anfrage_id).lesen(e.id)
+                await self.verzeichnis.nachrechnen(plan, e.id)
+            except Exception as f:  # noqa: BLE001 - beim Öffnen oder nächsten Start wieder
+                logging.getLogger("vertonung").info("Verzeichnis: %s nicht nachgerechnet (%s)", e.id, f)
 
     async def _fristen_wahren(self) -> None:
         """Stündlich: was nicht bleiben soll und nicht abgeholt wurde, nach der Frist wegräumen (nie, solange der

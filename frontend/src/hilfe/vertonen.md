@@ -24,6 +24,8 @@ Am Rechner klickst du den Satz an. Eingabetaste speichert, Umschalt und Eingabet
 
 Geänderte Sätze sind markiert. Die rote Taste spricht nur diese neu, der Rest bleibt.
 
+**Ältere Sprachausgabe** heißt: der Satz ist unverändert, wurde aber mit einer früheren Fassung der Sprachausgabe gesprochen. Die fertige Datei bleibt, wie sie ist. Wenn du sprechen lässt, werden diese Sätze mit erneuert.
+
 ## Hinweise an Sätzen {#hinweise}
 
 - **Aussprache**: beim Zurückhören klang etwas anders als im Text. Kurz anhören, notfalls umschreiben.

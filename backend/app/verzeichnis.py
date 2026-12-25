@@ -1,6 +1,7 @@
 """Verzeichnis der Vertonungen (SQLite, nur ein Index): je Plan Name, Art, Hauptdatei, Rollen und Stimmen, Stand
 (offen, Hinweise) und Ergebnis. Die Wahrheit sind die Dateien in der Kellerwolke; nach jedem Schreiben eines Plans
-wird sein Eintrag neu geschrieben."""
+wird sein Eintrag neu geschrieben. `rechnung` ist die Synthesefassung, nach der die Zahlen eines Eintrags entstanden: hebt
+eine neue Fassung der App sie, werden ältere Einträge nachgerechnet (HELF-644)."""
 
 from __future__ import annotations
 
@@ -12,7 +13,7 @@ from pydantic import BaseModel
 
 from appkern.datenbank import Datenbank
 
-from .modell.plan import Art, Plan
+from .modell.plan import SYNTHESEFASSUNG, Art, Plan
 
 STUFEN = ["""
 CREATE TABLE IF NOT EXISTS plan (
@@ -21,6 +22,9 @@ CREATE TABLE IF NOT EXISTS plan (
   ergebnis_id TEXT, ergebnis_pfad TEXT, dauer_s REAL, geaendert_am TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS plan_geaendert ON plan (geaendert_am DESC);
+""", """
+ALTER TABLE plan ADD COLUMN veraltet INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE plan ADD COLUMN rechnung TEXT NOT NULL DEFAULT '';
 """]
 
 
@@ -38,7 +42,8 @@ class Eintrag(BaseModel):
     anfrage_id: UUID | None = None
     rollen: list[RolleKurz]
     abschnitte: int
-    offen: int
+    offen: int                 # neu zu sprechen, einschließlich `veraltet`
+    veraltet: int = 0          # davon unverändert, nur mit älterer Sprachausgabe
     hinweise: int
     ergebnis_id: UUID | None = None
     ergebnis_pfad: str | None = None
@@ -49,6 +54,12 @@ class Eintrag(BaseModel):
 class Seite(BaseModel):
     gesamt: int
     eintraege: list[Eintrag]
+
+
+def zahlen(plan: Plan) -> tuple[int, int, int]:
+    """offen, veraltet, hinweise"""
+    return (len(plan.zu_sprechen()), len(plan.veraltet()),
+            sum(1 for a in plan.abschnitte if a.bericht and a.bericht.mit_hinweis))
 
 
 class Verzeichnis:
@@ -62,20 +73,29 @@ class Verzeichnis:
                         anfrage_id: UUID | None = None) -> None:
         rollen = [RolleKurz(name=r.name, stimme=stimmen_namen.get(r.stimme.schluessel, r.stimme.name or "Klonstimme"))
                   for r in plan.rollen]
-        hinweise = sum(1 for a in plan.abschnitte if a.bericht and a.bericht.mit_hinweis)
+        offen, veraltet, hinweise = zahlen(plan)
         e = plan.ergebnis
         await self.db.ausfuehren(
             "INSERT INTO plan (id, name, art, haupt_id, haupt_pfad, anfrage_id, rollen, abschnitte, offen, hinweise, "
-            "ergebnis_id, ergebnis_pfad, dauer_s, geaendert_am) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?) "
+            "ergebnis_id, ergebnis_pfad, dauer_s, geaendert_am, veraltet, rechnung) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) "
             "ON CONFLICT(id) DO UPDATE SET name=excluded.name, art=excluded.art, haupt_id=excluded.haupt_id, "
             "haupt_pfad=excluded.haupt_pfad, anfrage_id=excluded.anfrage_id, rollen=excluded.rollen, "
             "abschnitte=excluded.abschnitte, offen=excluded.offen, hinweise=excluded.hinweise, "
             "ergebnis_id=excluded.ergebnis_id, ergebnis_pfad=excluded.ergebnis_pfad, dauer_s=excluded.dauer_s, "
-            "geaendert_am=excluded.geaendert_am",
+            "geaendert_am=excluded.geaendert_am, veraltet=excluded.veraltet, rechnung=excluded.rechnung",
             (str(plan_id), plan.name, plan.art, str(haupt_id), haupt_pfad, str(anfrage_id) if anfrage_id else None,
-             json.dumps([r.model_dump() for r in rollen], ensure_ascii=False), len(plan.abschnitte), len(plan.zu_sprechen()),
+             json.dumps([r.model_dump() for r in rollen], ensure_ascii=False), len(plan.abschnitte), offen,
              hinweise, str(e.knoten_id) if e else None, e.pfad if e else None, e.dauer_s if e else None,
-             plan.geaendert_am.isoformat()))
+             plan.geaendert_am.isoformat(), veraltet, SYNTHESEFASSUNG))
+
+    async def nachrechnen(self, plan: Plan, plan_id: UUID) -> None:
+        """Nur die Zahlen eines Eintrags aus einer älteren Rechnung; ein inzwischen neu geschriebener Eintrag bleibt."""
+        await self.db.ausfuehren(
+            "UPDATE plan SET offen=?, veraltet=?, hinweise=?, rechnung=? WHERE id=? AND rechnung<>? AND geaendert_am=?",
+            (*zahlen(plan), SYNTHESEFASSUNG, str(plan_id), SYNTHESEFASSUNG, plan.geaendert_am.isoformat()))
+
+    async def nachzurechnen(self) -> list[Eintrag]:
+        return [self._eintrag(z) for z in await self.db.zeilen("SELECT * FROM plan WHERE rechnung<>?", (SYNTHESEFASSUNG,))]
 
     def _eintrag(self, z) -> Eintrag:
         return Eintrag(**{**dict(z), "rollen": json.loads(z["rollen"])})

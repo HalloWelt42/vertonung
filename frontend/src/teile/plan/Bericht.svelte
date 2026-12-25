@@ -13,7 +13,7 @@
 </script>
 
 <dl class="vt-bericht">
-  <dt>Gesprochen</dt><dd>{saetze.length - werk.offen} von {saetze.length}</dd>
+  <dt>Gesprochen</dt><dd>{saetze.length - werk.geaendert} von {saetze.length}{werk.veraltet ? `, ${werk.veraltet} mit älterer Sprachausgabe` : ""}</dd>
   {#if werk.art === "zeitgenau"}
     {@const schneller = saetze.filter(gestaucht).length}
     <dt>Schneller</dt><dd>{schneller || "keiner"}{schneller ? `, höchstens ${schnellste}-fach` : ""}</dd>

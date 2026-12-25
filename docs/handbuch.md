@@ -115,7 +115,7 @@ vertonung`. Probe wie in Schritt 3.
 ## Wenn etwas klemmt
 
 Seit der Reparatur HELF-247 unterscheidet die Prüfsumme eine neue Synthesefassung. Ein bisher gesprochener Plan kann
-deshalb erneut als geändert erscheinen: Beim nächsten beauftragten Lauf wird der Ton mit den reparierten Sprachdiensten
+deshalb als "ältere Sprachausgabe" erscheinen, geändert ist er nicht (HELF-644): Beim nächsten beauftragten Lauf wird der Ton mit den reparierten Sprachdiensten
 neu erzeugt. Der Text wird dadurch nicht erneut übersetzt. Frühere Audiofassungen im Zwischenspeicher bleiben erhalten;
 die Reparatur löscht weder vorhandene Aufnahmen noch sichtbaren Verlauf. Unveränderte neue Ergebnisse werden weiter
 wiederverwendet.

@@ -206,6 +206,7 @@ def router(teile: Teile) -> APIRouter:
     async def lesen(plan_id: UUID, anfrage: UUID | None = None) -> PlanAntwort:
         plan, knoten = await teile.plaene_fuer(anfrage).lesen(plan_id)
         haupt = await teile.zugang(anfrage).knoten(knoten.haupt_id or plan.quelle.knoten_id)
+        await teile.verzeichnis.nachrechnen(plan, plan_id)
         return _antwort(plan, knoten, haupt)
 
     @r.patch("/plaene/{plan_id}", response_model=PlanAntwort)

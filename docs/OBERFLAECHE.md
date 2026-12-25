@@ -16,7 +16,7 @@ Tasten sind am Rechner überall 36 Pixel hoch, zweizeilige Felder 46. Am Telefon
 | Öffnen | Klick auf die Zeile oder Eingabetaste | Tippen | Tippen |
 | Ergebnis anhören und anhalten | Taste am Zeilenende | gleich | gleich |
 | Geänderte sprechen | Zeile öffnen, rote Taste | gleich | gleich |
-| Stand: läuft mit Prozent, wartet, offen, geändert, Hinweise, Fehler | eigene Spalte | in der Zeile | in der Zeile |
+| Stand: läuft mit Prozent, wartet, offen, geändert, älter, Hinweise, Fehler | eigene Spalte | in der Zeile | in der Zeile |
 | Stimmen, Ort, Dauer, geändert am | eigene Spalten, Ort ab 1440 | zweite Zeile, Ort in der Vertonung | wie hochkant |
 | Lange Liste | lädt beim Rollen nach | gleich | gleich |
 
@@ -47,7 +47,7 @@ Neu dazu: das Sprechtempo lässt sich schon beim Anlegen einstellen.
 | Satz anhören, auch die alte Fassung | Taste in der Zeile | Satz antippen, Tasten unten | gleich |
 | Ab hier abspielen | Klick in die Wellenform | Satz antippen, Tasten unten | gleich |
 | Original | eigene Spalte | unter Mehr | eigene Taste rechts |
-| Filter geändert und Hinweise | oben | unter Mehr | unter Mehr |
+| Filter geändert, älter (Sprachausgabe) und Hinweise | oben | unter Mehr | unter Mehr |
 | Hinweise am Satz | eigene Spalte | hinter dem Satz | gleich |
 | Spieler mit Wellenform in Rollenfarben | unten | unten | unten |
 | 5 Sekunden zurück und vor | Tasten, Pfeiltasten | Wellenform | Wellenform |

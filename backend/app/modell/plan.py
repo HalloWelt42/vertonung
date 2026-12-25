@@ -15,11 +15,17 @@ from pydantic import BaseModel, Field, computed_field, model_validator
 Art = Literal["vorlesen", "dialog", "zeitgenau"]
 ARTEN: dict[str, str] = {"vorlesen": "Vorlesen", "dialog": "Dialog", "zeitgenau": "Zeitgenau"}
 Zielformat = Literal["mp3", "wav", "flac", "ogg", "wie_quelle", "m4a"]   # m4a: zeitgenau, AAC wie die Quelle
-Stand = Literal["offen", "gesprochen", "geaendert"]
+Stand = Literal["offen", "gesprochen", "veraltet", "geaendert"]   # veraltet: unverändert, aber mit älterer Sprachausgabe
 Klonmodus = Literal["auto", "icl", "abdruck"]   # wie eine Klonstimme spricht (siehe sprechen.mit_modus)
 Weg = Literal["frei", "luecke", "gestaucht", "geschoben"]
 # Neue Sprachweitergabe, vollständige Ausgabe und echtes Tempo: frühere Ergebnisse bleiben, werden aber neu erzeugt.
 SYNTHESEFASSUNG = "2"
+# Wer SYNTHESEFASSUNG hebt, trägt die bisherige hier ein: so bleibt erkennbar, was nur älter und nicht geändert ist (HELF-644)
+FRUEHERE_SYNTHESEFASSUNGEN: tuple[str, ...] = ()
+
+
+def pruefsumme(*teile: str) -> str:
+    return hashlib.sha256("\x1f".join(teile).encode("utf-8")).hexdigest()[:20]
 
 
 class StimmWahl(BaseModel):
@@ -94,11 +100,23 @@ class Abschnitt(BaseModel):
         return sprechbar(self.text, sprache)
 
     def soll(self, rolle: Rolle, sprache: str) -> str:
-        teile = [SYNTHESEFASSUNG, self.gesprochen(sprache).strip(), rolle.stimme.schluessel, f"{rolle.tempo:.3f}", sprache]
+        return pruefsumme(SYNTHESEFASSUNG, *self._angaben(rolle, sprache))
+
+    def _angaben(self, rolle: Rolle, sprache: str) -> list[str]:
+        """Was der Nutzer bestimmt: Text (als Sprechfassung), Stimme, Tempo, Sprache, Klonmodus."""
+        angaben = [self.gesprochen(sprache).strip(), rolle.stimme.schluessel, f"{rolle.tempo:.3f}", sprache]
         if rolle.klonmodus != "auto":                 # "auto" ändert die Summe nicht (ältere Pläne bleiben gesprochen)
-            teile.append(rolle.klonmodus)
-        roh = "\x1f".join(teile)
-        return hashlib.sha256(roh.encode("utf-8")).hexdigest()[:20]
+            angaben.append(rolle.klonmodus)
+        return angaben
+
+    def frueher(self, rolle: Rolle, sprache: str) -> set[str]:
+        """Prüfsummen derselben Angaben nach früheren Rechnungen: mit älteren Synthesefassungen, bis 19.11.2026 ganz ohne
+        und anfangs (18.10.2026) aus dem Text selbst statt aus seiner Sprechfassung, damals noch ohne Klonmodus."""
+        angaben = self._angaben(rolle, sprache)
+        summen = {pruefsumme(f, *angaben) for f in FRUEHERE_SYNTHESEFASSUNGEN} | {pruefsumme(*angaben)}
+        if rolle.klonmodus == "auto":
+            summen.add(pruefsumme(self.text.strip(), *angaben[1:]))
+        return summen
 
     def uebersetzung_noetig(self, sprache: str) -> bool:
         return self.original is not None and self.uebersetzt_aus != uebersetzungssumme(self.original, sprache)
@@ -106,11 +124,13 @@ class Abschnitt(BaseModel):
     def stand(self, rolle: Rolle, sprache: str) -> Stand:
         if self.gesprochen_als is None:
             return "offen"
-        return "gesprochen" if self.gesprochen_als == self.soll(rolle, sprache) else "geaendert"
+        if self.gesprochen_als == self.soll(rolle, sprache):
+            return "gesprochen"
+        return "veraltet" if self.gesprochen_als in self.frueher(rolle, sprache) else "geaendert"
 
 
 def uebersetzungssumme(original: str, sprache: str) -> str:
-    return hashlib.sha256(f"{original.strip()}\x1f{sprache}".encode("utf-8")).hexdigest()[:20]
+    return pruefsumme(original.strip(), sprache)
 
 
 class Quelle(BaseModel):
@@ -185,6 +205,10 @@ class Plan(BaseModel):
 
     def zu_sprechen(self) -> list[Abschnitt]:
         return [a for a in self.abschnitte if self.stand(a) != "gesprochen" or a.uebersetzung_noetig(self.sprache)]
+
+    def veraltet(self) -> list[Abschnitt]:
+        """Unverändert, aber mit älterer Sprachausgabe gesprochen; ein neuer Lauf spricht sie mit (Teil von zu_sprechen)."""
+        return [a for a in self.abschnitte if self.stand(a) == "veraltet" and not a.uebersetzung_noetig(self.sprache)]
 
     def zu_uebersetzen(self) -> list[Abschnitt]:
         return [a for a in self.abschnitte if a.uebersetzung_noetig(self.sprache)]

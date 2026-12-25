@@ -33,8 +33,10 @@
 
   function stand(e: Eintrag): { text: string; ernst: boolean } {
     if (!e.ergebnis_id) return { text: "offen", ernst: true };
-    if (e.offen) return { text: `${e.offen} geändert`, ernst: true };
-    return { text: e.hinweise ? `${e.hinweise} Hinweis${e.hinweise === 1 ? "" : "e"}` : "", ernst: false };
+    const geaendert = e.offen - e.veraltet;
+    if (geaendert) return { text: `${geaendert} geändert`, ernst: true };
+    const teile = [e.veraltet ? `${e.veraltet} älter` : "", e.hinweise ? `${e.hinweise} Hinweis${e.hinweise === 1 ? "" : "e"}` : ""].filter(Boolean);
+    return { text: geraet.mobil ? teile[0] ?? "" : teile.join(", "), ernst: false };
   }
 
   function suchen() {

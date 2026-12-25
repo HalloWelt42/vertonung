@@ -40,7 +40,7 @@
         <div class="vt-staende"><Satzstand {werk} {a} /></div>
         <span class="vt-dauer">{werk.dauer(a)}</span>
         {#if werk.stand(a) === "offen"}<span></span>{:else}
-          <button class="wh-taste quadrat still" title={werk.einzeln === a.nr ? "Stopp" : werk.stand(a) === "geaendert" ? "Alte Fassung anhören" : "Satz anhören"}
+          <button class="wh-taste quadrat still" title={werk.einzeln === a.nr ? "Stopp" : ["geaendert", "veraltet"].includes(werk.stand(a)) ? "Alte Fassung anhören" : "Satz anhören"}
                   aria-label={werk.einzeln === a.nr ? "Stopp" : `Satz ${a.nr} anhören`} onclick={() => werk.satzAnhoeren(a)}><i class="fa-solid {werk.einzeln === a.nr ? 'fa-stop' : 'fa-play'}"></i></button>{/if}
       </div>
     {/if}
