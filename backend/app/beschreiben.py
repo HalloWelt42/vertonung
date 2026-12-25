@@ -6,10 +6,8 @@ from typing import Any
 
 from appkern.auftraege import Angabe
 
-from .transkription.modell.transkript import SPRECHER_OHNE, SPRECHER_STIMMEN, SPRECHER_TRENNUNG
+from .transkription.einstellungen import SPRECHER_WEGE
 from .uebersetzen import SPRACHEN
-
-SPRECHER = {SPRECHER_OHNE: "ohne", SPRECHER_STIMMEN: "Stimmen gruppieren", SPRECHER_TRENNUNG: "erkennen"}
 
 Werte = dict[str, Any]
 
@@ -53,7 +51,7 @@ def vertonen(e: Werte, erg: Werte | None) -> list[Angabe]:
 
 def transkribieren(e: Werte, erg: Werte | None) -> list[Angabe]:
     aus = _zeilen("eingabe", ("Von", e.get("von")), ("Aufnahme", e.get("name")), ("Sprache", _sprache(e.get("sprache"))),
-                  ("Hördienst", e.get("hoerdienst")), ("Sprecher", SPRECHER.get(str(e.get("sprecher")), e.get("sprecher"))),
+                  ("Hördienst", e.get("hoerdienst")), ("Sprecher", SPRECHER_WEGE.get(str(e.get("sprecher")), e.get("sprecher"))),
                   ("Ab", _dauer(e.get("anhaengen_ab"))))
     if erg:
         aus += _zeilen("ergebnis", ("Dauer", _dauer(erg.get("dauer_s"))), ("Beiträge", erg.get("segmente")),

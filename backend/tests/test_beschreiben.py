@@ -23,5 +23,5 @@ def test_unbekannte_sprache_und_originalstimmen():
 
 def test_transkribieren_laesst_leeres_weg():
     w = worte(beschreiben.transkribieren({"name": "Notiz", "sprache": None, "sprecher": "trennung"}, {"dauer_s": 61, "segmente": 3, "sprecher": 0}))
-    assert w == {("eingabe", "Aufnahme"): "Notiz", ("eingabe", "Sprache"): "erkennen", ("eingabe", "Sprecher"): "erkennen",
+    assert w == {("eingabe", "Aufnahme"): "Notiz", ("eingabe", "Sprache"): "erkennen", ("eingabe", "Sprecher"): "Mit Sprechertrennung",
                  ("ergebnis", "Dauer"): "01:01", ("ergebnis", "Beiträge"): "3"}
