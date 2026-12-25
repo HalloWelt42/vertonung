@@ -23,7 +23,7 @@ Kellerwolke und dem App-Schlüssel (in der Kellerwolke unter Einstellungen, Zug�
 | Backend | `cd backend && .venv/bin/uvicorn app.main:app --port 8641 --reload` |
 | Oberfläche | `cd frontend && npm run dev` (Port 9641, leitet `/api` ans Backend) |
 | Tests | `cd backend && .venv/bin/python -m pytest` |
-| Symbole | `python3 tools/symbole.py` nach einer Änderung an `frontend/public/symbol.svg` |
+| Symbole | `python3 tools/symbole.py` nach einer Änderung an `frontend/public/symbol*.svg` (Python mit cairosvg) |
 | Fassung | `tools/version.sh minor` für eine neue Fähigkeit; jeder Commit zählt sonst selbst hoch |
 | Appkern | `tools/appkern.sh` hebt Oberfläche und Backend auf denselben neuesten Commit |
 | Ausrollen | `tools/ausrollen.sh` (Angaben in `deploy/ausrollen.toml`) |
