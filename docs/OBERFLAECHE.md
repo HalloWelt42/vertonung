@@ -92,6 +92,8 @@ Neu mit HELF-653 und HELF-657. Durchgespielt am Rechner und am Telefon.
 | Bearbeiten: Text, Sprecher, Fassungen, Versionen, KI-Korrektur, Auswertung, Export | Stift | Stift |
 | Sprecherprofile, Wörterbuch | Mehr | Mehr |
 
+Verweise auf Seiten der früheren Transkription (`/transkripte/<kennung>`, `/aufnahmen/<kennung>`) führen in die Notizen.
+
 Ein Auftrag nennt in Worten, wer ihn geschickt hat, um welches Video es geht und welcher Schritt läuft.
 
 ## Überall

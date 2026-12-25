@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 
 from appkern.kellerwolke import Kellerwolke
+from appkern.testen import hat_kellerwolke
 
 
 def werte() -> dict[str, str]:
@@ -17,7 +18,8 @@ def werte() -> dict[str, str]:
 
 
 W = werte()
-HAT_KELLERWOLKE = bool(W.get("KELLERWOLKE_ADRESSE") and W.get("KELLERWOLKE_SCHLUESSEL"))
+# wie in allen Apps: eingerichtet und erreichbar; eine abgeschaltete Entwicklungsinstanz ist kein Fehler der App
+HAT_KELLERWOLKE = hat_kellerwolke(W)
 
 
 async def aktionen_zurueckziehen() -> None:
