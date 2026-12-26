@@ -51,7 +51,7 @@
       {:else if n.art === "text"}<span class="tn-vorn" title="Nur Text"><i class="fa-solid fa-file-lines"></i></span>
       {:else}<button class="tn-vorn" title={spielt === n.id ? "Stopp" : "Anhören"} aria-label={spielt === n.id ? "Stopp" : `${n.name} anhören`} onclick={(k) => { k.stopPropagation(); anhoeren(n); }}><i class="fa-solid {spielt === n.id ? 'fa-stop' : 'fa-play'}"></i></button>{/if}
       <b title={n.name}>{n.name}</b><span class="tn-zahl">{n.dauer_s ? marke(n.dauer_s) : ""}</span>
-      <small class={{ leise: !n.anfang && !n.fundstellen.length }}>{zweite(n)}</small><small class="tn-zahl" title={wann(n.geaendert_am)}>{n.auftrag ? lauf(n.auftrag) : kurzWann(n.geaendert_am)}</small>
+      <small class={{ leise: !n.anfang && !n.fundstellen.length }}>{zweite(n)}</small><small class="tn-zahl" title={wann(n.aufgenommen_am)}>{n.auftrag ? lauf(n.auftrag) : kurzWann(n.aufgenommen_am)}</small>
     </div>
   {:else}
     {#if !nimmtAuf && !liegend.length}<p class="vt-leer">{notizen.gesamt === null ? (notizen.fehler ? "" : "Lädt ...") : notizen.suche || notizen.gefiltert ? "Nichts gefunden." : "Noch keine Notiz."}</p>{/if}

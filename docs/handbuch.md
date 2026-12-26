@@ -14,7 +14,7 @@ schluessel_orte:
   - "Pi: `{{wurzel}}/.env`, Modus 0600, für Werte, die nicht ins Repo gehören"
   - "Pi: `{{wurzel}}/zertifikate/`, Blattzertifikat mit Schlüssel aus der Hausstelle (vom Ausrollen)"
 einrichten: einrichten.sh
-stand: cf4a1e9
+stand: 5a5f06c
 ---
 
 # Vertonung

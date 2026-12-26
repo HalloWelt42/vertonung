@@ -31,6 +31,10 @@ CREATE TABLE aufnahme (
 CREATE INDEX aufnahme_geaendert ON aufnahme (geaendert_am DESC);
 CREATE INDEX aufnahme_ordner ON aufnahme (ordner);
 CREATE TABLE notizordner (id TEXT PRIMARY KEY, ordner TEXT NOT NULL);
+""", """
+-- bis zum nächsten Abgleich (bei jedem Start) gilt die bisherige Zeit
+ALTER TABLE aufnahme ADD COLUMN aufgenommen_am TEXT NOT NULL DEFAULT '';
+UPDATE aufnahme SET aufgenommen_am = geaendert_am;
 """]
 
 
@@ -50,7 +54,8 @@ class Notiz(BaseModel):
     art: Literal["ton", "video", "text"] = Field(description="text: die Aufnahme ist weg, ihr Text blieb")
     groesse: int | None
     dauer_s: float | None
-    geaendert_am: datetime
+    geaendert_am: datetime = Field(description="letzter Eingriff an der Datei")
+    aufgenommen_am: datetime = Field(description="früheste belegte Zeit, bleibt bei späteren Eingriffen gleich")
     transkript_id: UUID | None = None
     anfang: str = Field("", description="womit der Text beginnt")
     verwendet: list[Verwendung] = Field(default_factory=list)
@@ -77,10 +82,12 @@ def verwendungen(knoten: Knoten) -> list[Verwendung]:
 def _notiz(z: dict) -> Notiz:
     return Notiz(id=z["id"], name=z["text_name"] or orte.anzeigename(z["name"]), ordner=z["ordner"], art=z["art"],
                  groesse=z["groesse"], dauer_s=z["dauer_s"] or z["text_dauer"], geaendert_am=z["geaendert_am"],
+                 aufgenommen_am=datetime.fromisoformat(z["zeit"]).astimezone(),     # ohne Zone: Ortszeit (Altbestand)
                  transkript_id=z["transkript_id"], anfang=z["anfang"] or "", verwendet=json.loads(z["verwendet"]))
 
 
-FELDER = ("a.*, t.id AS transkript_id, t.name AS text_name, t.dauer_s AS text_dauer, t.anfang AS anfang "
+# Der Text kann älter sein als die Datei (Altbestand, später hochgeladen)
+FELDER = ("a.*, CASE WHEN t.erstellt_am < a.aufgenommen_am THEN t.erstellt_am ELSE a.aufgenommen_am END AS zeit, t.id AS transkript_id, t.name AS text_name, t.dauer_s AS text_dauer, t.anfang AS anfang "
           "FROM aufnahme a LEFT JOIN transkript t ON t.quelle_id = a.id OR t.id = a.id")
 MitText = Literal["ohne", "mit"]
 
@@ -111,10 +118,11 @@ class Notizen:
             await self.db.ausfuehren("INSERT OR REPLACE INTO notizordner (id, ordner) VALUES (?,?)", (str(k.id), ort))
         else:
             await self.db.ausfuehren(
-                "INSERT OR REPLACE INTO aufnahme (id, name, ordner, pfad, art, groesse, dauer_s, verwendet, geaendert_am) "
-                "VALUES (?,?,?,?,?,?,?,?,?)",
+                "INSERT OR REPLACE INTO aufnahme (id, name, ordner, pfad, art, groesse, dauer_s, verwendet, geaendert_am, "
+                "aufgenommen_am) VALUES (?,?,?,?,?,?,?,?,?,?)",
                 (str(k.id), k.name, ort.rpartition("/")[0], k.pfad, art, k.groesse, k.felder.get(orte.FELD_DAUER),
-                 json.dumps([v.model_dump() for v in verwendungen(k)], ensure_ascii=False), k.geaendert_am.isoformat()))
+                 json.dumps([v.model_dump() for v in verwendungen(k)], ensure_ascii=False), k.geaendert_am.isoformat(),
+                 orte.aufgenommen_am(k).isoformat()))
 
     async def entfernen(self, knoten_id: UUID | str) -> list[str]:
         """Eine Aufnahme oder ein Ordner ist weg, ein Ordner mit allem darin (die Kellerwolke nennt dann nur ihn).
@@ -159,7 +167,7 @@ class Notizen:
             werte += [*text_werte, *name_werte]
         basis = f"{FELDER} WHERE {' AND '.join(wo)} GROUP BY a.id"
         gesamt = (await self.db.zeile(f"SELECT count(*) AS n FROM (SELECT {basis})", werte))["n"]
-        zeilen = await self.db.zeilen(f"SELECT {basis} ORDER BY a.geaendert_am DESC, a.id LIMIT ? OFFSET ?", [*werte, anzahl, ab])
+        zeilen = await self.db.zeilen(f"SELECT {basis} ORDER BY zeit DESC, a.id LIMIT ? OFFSET ?", [*werte, anzahl, ab])
         eintraege = [_notiz(z) for z in zeilen]
         if begriffe:
             for e in eintraege:

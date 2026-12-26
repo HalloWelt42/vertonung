@@ -290,7 +290,7 @@
           <h3>Datei</h3>
           <div class="liste-klein">
             <div><span class="zeit">Ordner</span><span>{ordner}</span></div>
-            <div><span class="zeit">Art</span><span>{[format, a.groesse != null ? groesse(a.groesse) : "", wann(a.geaendert_am)].filter(Boolean).join(" · ")}</span></div>
+            <div><span class="zeit">Art</span><span>{[format, a.groesse != null ? groesse(a.groesse) : "", wann(a.aufgenommen_am)].filter(Boolean).join(" · ")}</span></div>
           </div>
         </div>
         {#if !anfrage}

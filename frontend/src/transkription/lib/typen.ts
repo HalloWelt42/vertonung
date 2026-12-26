@@ -148,6 +148,7 @@ export interface Aufnahme {
   inhaltstyp: string | null;
   dauer_s: number | null;
   geaendert_am: string;
+  aufgenommen_am: string;
   stand: AufnahmeStand;
   transkripte: { id: string; name: string }[];
   auftrag: { id: string; zustand: string; fortschritt: number | null; schritt: string; phase: string | null } | null;

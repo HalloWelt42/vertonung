@@ -3,12 +3,14 @@ Textes, Suche im Namen und im Text, Umbenennen, Ordner, wo verwendet, Löschen; 
 
 import asyncio
 import sys
+from datetime import datetime
 from pathlib import Path
 
 import httpx
 import pytest
 
 from app.main import app_bauen
+from app.transkription.ablage import orte
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tools"))
 from kellerwolke_schein import app_bauen as wolke_bauen, laufend  # noqa: E402
@@ -173,3 +175,48 @@ async def test_nur_die_aufnahme_weg_der_text_bleibt_eine_notiz(umgebung):
     async def leer():
         return (await c.get("/api/v1/notizen")).json()["alle"] == 0
     await bis(leer)
+
+
+async def test_aufnahmezeit_bleibt_bei_eingriffen_an_der_datei(umgebung):
+    """HELF-711: Nach einem Umzug zeigten alle Notizen dessen Uhrzeit, weil die letzte Änderung der Datei galt."""
+    c, _ = umgebung
+    alt = await aufnehmen(c, "Aufnahme 2026-10-30 11-28")
+    neu = await aufnehmen(c, "Einkauf")
+
+    async def liste():
+        return (await c.get("/api/v1/notizen")).json()["eintraege"]
+    vorher = {e["id"]: e for e in await liste()}
+    assert datetime.fromisoformat(vorher[alt]["aufgenommen_am"]) == datetime(2026, 10, 30, 11, 28).astimezone()
+
+    r = await c.patch(f"/api/v1/notizen/{alt}", json={"ordner": "Umzug"})
+    assert r.status_code == 200, r.text
+
+    async def angekommen():
+        return next(e for e in await liste() if e["id"] == alt)["geaendert_am"] != vorher[alt]["geaendert_am"]
+    await bis(angekommen)
+    nachher = await liste()
+    assert [e["id"] for e in nachher] == [neu, alt]
+    assert {e["id"]: e["aufgenommen_am"] for e in nachher} == {k: e["aufgenommen_am"] for k, e in vorher.items()}
+    einzeln = (await c.get(f"/api/v1/aufnahmen/{alt}")).json()
+    assert datetime.fromisoformat(einzeln["aufgenommen_am"]) == datetime.fromisoformat(vorher[alt]["aufgenommen_am"])
+
+
+@pytest.mark.parametrize(("name", "zeit"), [
+    ("Aufnahme 2026-10-30 11-28.webm", datetime(2026, 10, 30, 11, 28)),
+    ("Runde_28-10-2026_22-36-49.mp3", datetime(2026, 10, 28, 22, 36, 49)),
+    ("Runde 2026-10-30.webm", None),                     # nur der Tag: keine Uhrzeit erfinden
+    ("Runde 2026-13-40 11-28.webm", None),
+    ("20260429-Runde-142196.mp3", None),
+])
+def test_zeit_im_namen(name, zeit):
+    assert orte.zeit_im_namen(name) == (zeit.astimezone() if zeit else None)
+
+
+async def test_aelterer_text_geht_vor_und_ohne_zone_gilt_ortszeit(umgebung):
+    """Altbestand: Der Text entstand Monate vor dem Hochladen der Datei, seine Zeit steht ohne Zone da."""
+    c, _ = umgebung
+    kennung = await aufnehmen(c, "Runde", saetze=("Guten Morgen.",))
+    db = c._transport.app.state.teile.transkription.notizen.db
+    await db.ausfuehren("UPDATE transkript SET erstellt_am = '2026-04-14T16:02:25' WHERE quelle_id = ?", (kennung,))
+    e = (await c.get("/api/v1/notizen")).json()["eintraege"][0]
+    assert datetime.fromisoformat(e["aufgenommen_am"]) == datetime(2026, 4, 14, 16, 2, 25).astimezone()

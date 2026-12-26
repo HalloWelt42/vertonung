@@ -251,6 +251,7 @@ def app_bauen(s: Speicher | None = None) -> FastAPI:
             raise HTTPException(409, "Name vergeben")
         alt = _stamm(k["name"])
         k.update(name=name, parent_id=ziel)
+        k["geaendert_am"] = _jetzt()
         s.melden(k, "verschoben")
         for b in s.begleiter(kennung):
             b.update(name=_stamm(name) + b["name"].removeprefix(alt), parent_id=ziel)

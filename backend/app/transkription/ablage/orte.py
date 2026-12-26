@@ -7,6 +7,7 @@ Kellerwolke aus dem Stamm der Aufnahme und dem Zusatz; Verschieben, Umbenennen u
 from __future__ import annotations
 
 import re
+from datetime import UTC, datetime
 from pathlib import PurePosixPath
 
 from appkern.kellerwolke import Knoten, pfad_aus
@@ -24,6 +25,10 @@ FELD_DAUER = "dauer_s"   # an einer Aufnahme: Dauer in Sekunden, sobald bekannt 
 
 TON = {".wav", ".mp3", ".m4a", ".aac", ".ogg", ".oga", ".opus", ".flac", ".wma", ".aif", ".aiff", ".caf", ".amr"}
 VIDEO = {".mp4", ".m4v", ".mov", ".mkv", ".avi", ".webm", ".mpg", ".mpeg", ".wmv", ".3gp"}
+
+# Zeitstempel, die Aufnahmegeräte und die eigene Aufnahme in den Namen schreiben: Tag und Uhrzeit, nie der Tag allein
+_ZEITEN = (re.compile(r"(?<!\d)(?P<j>\d{4})-(?P<m>\d\d)-(?P<t>\d\d)[ _](?P<h>\d\d)-(?P<min>\d\d)(?:-(?P<s>\d\d))?(?!\d)"),
+           re.compile(r"(?<!\d)(?P<t>\d\d)-(?P<m>\d\d)-(?P<j>\d{4})[ _](?P<h>\d\d)-(?P<min>\d\d)(?:-(?P<s>\d\d))?(?!\d)"))
 
 _UNERLAUBT = re.compile(r'[/\\:*?"<>|\x00-\x1f]+')
 
@@ -48,6 +53,24 @@ def art_der_aufnahme_name(name: str) -> str | None:
     """Nur nach der Endung (vor dem Hochladen)."""
     endung = PurePosixPath(name).suffix.lower()
     return "ton" if endung in TON else "video" if endung in VIDEO else None
+
+
+def zeit_im_namen(name: str) -> datetime | None:
+    """Beginn der Aufnahme, wenn Tag und Uhrzeit im Namen stehen ("Aufnahme 2026-10-30 11-28.webm"), sonst None."""
+    for muster in _ZEITEN:
+        if z := muster.search(name):
+            try:
+                return datetime(*(int(z[g] or 0) for g in ("j", "m", "t", "h", "min", "s"))).astimezone(UTC)     # Ortszeit
+            except ValueError:
+                continue
+    return None
+
+
+def aufgenommen_am(knoten: Knoten) -> datetime:
+    """Früheste belegte Zeit der Aufnahme. Nie `geaendert_am`: das rückt bei jedem Eingriff an der Datei weiter."""
+    angelegt = knoten.erstellt_am.astimezone(UTC)
+    im_namen = zeit_im_namen(knoten.name)
+    return min(im_namen, angelegt) if im_namen else angelegt
 
 
 def ist_transkript(knoten: Knoten) -> bool:

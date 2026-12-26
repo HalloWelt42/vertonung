@@ -54,6 +54,7 @@ class Aufnahme(BaseModel):
     inhaltstyp: str | None
     dauer_s: float | None = None
     geaendert_am: datetime
+    aufgenommen_am: datetime
     stand: Stand
     transkripte: list[TranskriptVerweis]
     auftrag: AuftragKurz | None = None
@@ -106,7 +107,8 @@ def aufnahme_aus(k, verweise: list[TranskriptVerweis], auftrag, transkript_dauer
     marker = [MarkerEingabe.model_validate(m) for m in (k.felder.get(orte.FELD_MARKER) or [])]
     return Aufnahme(
         id=k.id, name=k.name, pfad=k.pfad, art=orte.art_der_aufnahme(k), groesse=k.groesse, inhaltstyp=k.inhaltstyp,
-        dauer_s=k.felder.get(orte.FELD_DAUER) or transkript_dauer, geaendert_am=k.geaendert_am, stand=stand,
+        dauer_s=k.felder.get(orte.FELD_DAUER) or transkript_dauer, geaendert_am=k.geaendert_am,
+        aufgenommen_am=orte.aufgenommen_am(k), stand=stand,
         transkripte=verweise, marker=marker,
         auftrag=AuftragKurz.aus(auftrag))
 
@@ -168,7 +170,7 @@ def router(teile: Teile) -> APIRouter:
         transkripte = await teile.index.zur_quelle([str(k.id) for k in dateien])
         laufend = await laufende(g.auftraege)
         alle: list[Aufnahme] = []
-        for k in sorted(dateien, key=lambda k: k.geaendert_am, reverse=True):
+        for k in sorted(dateien, key=orte.aufgenommen_am, reverse=True):
             eintraege = transkripte.get(str(k.id), [])
             alle.append(aufnahme_aus(k, [TranskriptVerweis(id=e.id, name=e.name) for e in eintraege], laufend.get(str(k.id)),
                                      next((e.dauer_s for e in eintraege if e.dauer_s), None)))
@@ -204,7 +206,7 @@ def router(teile: Teile) -> APIRouter:
         teile.nebenbei(teile.dauer_merken(k))
         await g.protokoll.eintragen("aufnahme.hochgeladen", k.name, bezug_art="aufnahme", bezug_name=k.name)
         return Aufnahme(id=k.id, name=k.name, pfad=k.pfad, art=art, groesse=k.groesse, inhaltstyp=k.inhaltstyp,
-                        geaendert_am=k.geaendert_am, stand="ohne", transkripte=[])
+                        geaendert_am=k.geaendert_am, aufgenommen_am=orte.aufgenommen_am(k), stand="ohne", transkripte=[])
 
     @r.get("/aufnahmen/{knoten_id}", response_model=Aufnahme)
     async def aufnahme(knoten_id: UUID, anfrage: UUID | None = None) -> Aufnahme:

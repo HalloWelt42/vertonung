@@ -11,7 +11,8 @@ export interface Notiz {
   art: "ton" | "video" | "text";     // text: die Aufnahme ist weg, ihr Text blieb
   groesse: number | null;
   dauer_s: number | null;
-  geaendert_am: string;
+  geaendert_am: string;               // letzter Eingriff an der Datei
+  aufgenommen_am: string;
   transkript_id: string | null;
   anfang: string;
   verwendet: Verwendung[];
