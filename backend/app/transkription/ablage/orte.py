@@ -21,6 +21,7 @@ ENDUNG = ".transkript.json"        # zugleich der Zusatz hinter dem Stamm der Au
 INHALTSTYP = "application/json"
 FELD_MARKER = "marker"   # an einer Aufnahme: beim Aufnehmen gesetzte Marker [{zeit, titel}]
 FELD_VERWENDET = "verwendet"   # an einer Aufnahme: Seiten anderer Apps, in denen sie steht [{app, kennung, titel, adresse}]
+FELD_ABGERISSEN = "abgerissen"   # Notiz, die der Server nach einem Abriss selbst abgelegt hat: Kennung der Aufnahme am Gerät
 FELD_DAUER = "dauer_s"   # an einer Aufnahme: Dauer in Sekunden, sobald bekannt (beim Transkribieren gemessen)
 
 TON = {".wav", ".mp3", ".m4a", ".aac", ".ogg", ".oga", ".opus", ".flac", ".wma", ".aif", ".aiff", ".caf", ".amr"}

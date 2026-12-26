@@ -135,8 +135,15 @@ wegen seiner kürzeren Dauer wiederholt oder durch eine andere Stimme ersetzt (H
 - Transkribieren hängt: die Leitstelle meldet keinen Hördienst (Klangwerk hoeren nicht gestartet, oder der Mac schläft);
   Aufträge warten und laufen am nächsten Abschnitt weiter.
 - Das Mikrofon geht nicht: die Seite muss über HTTPS kommen ({{adresse}}), und das Gerät muss der Hausstelle vertrauen.
-- Eine Aufnahme steht als "Nur auf diesem Gerät" in der Liste: beim Fertigstellen fehlte das Netz oder die Kellerwolke;
-  der Pfeil lädt sie hoch.
+- Eine Aufnahme steht als "Wird nachgereicht" in der Liste: beim Fertigstellen fehlte das Netz oder die Kellerwolke. Die
+  offene Seite versucht es alle 30 Sekunden selbst, der Pfeil sofort. "Nur auf diesem Gerät" heißt, der Server hat davon
+  noch nichts; dann den Pfeil drücken.
+- Eine Notiz endet mitten im Satz: das Gerät war mindestens zehn Minuten weg (Akku, Seite zu, Netz), der Server hat das
+  Angekommene abgelegt (Protokoll "aufnahme.abgerissen"). Die Notizen auf demselben Gerät öffnen, dann kommt der Rest dazu.
+  Die Frist steht in den Einstellungen unter "Abgerissene Aufnahme ablegen nach".
+- Laufende Aufnahmen liegen auf dem Server unter `aufnahmen-laufend/<Kennung>` im Datenordner, je Stück eine Datei. Beendete
+  räumt der Server sofort weg, von abgerissenen hebt er die Stücke 30 Tage auf. Unter 2 GB freiem Platz nimmt er keine
+  Stücke mehr an; die Aufnahme läuft dann nur auf dem Gerät weiter.
 - "Dieses Gerät kann nichts mehr ablegen": der Speicher des Browsers ist voll. Die Aufnahme läuft weiter, liegt aber nur
   in der offenen Seite; "Fertig" lädt sie ganz hoch.
 - Eine Notiz liegt nicht im gewählten Format: der Auftrag "Aufnahme umwandeln" wartet auf den Tondienst oder ist

@@ -7,7 +7,7 @@ from ..ablage.transkripte import KeineKellerwolke, Unlesbar
 from ..dienste import KeineLeitstelle, KeinSprachmodell
 from ..sprachen import UnbekannteSprache
 from ..teile import Teile
-from . import alte_wege, aufnahmen, inhalt, notizen, sprecher, transkripte, woerterbuch
+from . import alte_wege, aufnahmen, inhalt, notizen, sprecher, stuecke, transkripte, woerterbuch
 from .konflikt import Konflikt
 
 FEHLER: dict[type[Exception], int] = {KeineKellerwolke: 503, KeineLeitstelle: 503, Unlesbar: 422, KeinSprachmodell: 422,
@@ -15,6 +15,6 @@ FEHLER: dict[type[Exception], int] = {KeineKellerwolke: 503, KeineLeitstelle: 50
 
 
 def einbinden(app: FastAPI, teile: Teile) -> None:
-    for modul in (notizen, aufnahmen, transkripte, sprecher, inhalt, woerterbuch):
+    for modul in (notizen, stuecke, aufnahmen, transkripte, sprecher, inhalt, woerterbuch):
         app.include_router(modul.router(teile))
     app.include_router(alte_wege.router())

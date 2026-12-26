@@ -36,7 +36,7 @@
   {/if}
   {#each liegend as g (g.id)}
     <div class="tn-zeile liegend">
-      <span class="tn-vorn" title="Liegt nur auf diesem Gerät"><i class="fa-solid fa-mobile-screen"></i></span><b title={g.name}>{g.name.replace(/\.[^.]+$/, "")}</b><small>Nur auf diesem Gerät, {marke(g.dauer_ms / 1000)}</small>
+      <span class="tn-vorn" title="Liegt nur auf diesem Gerät"><i class="fa-solid fa-mobile-screen"></i></span><b title={g.name}>{g.name.replace(/\.[^.]+$/, "")}</b><small>{g.behalten ? "Wird nachgereicht" : "Nur auf diesem Gerät"}, {marke(g.dauer_ms / 1000)}</small>
       <span class={["tn-tasten", { "wh-telefon": geraet.mobil }]}>
         <button class="wh-taste quadrat" title="Hochladen" aria-label="{g.name} hochladen" disabled={!!sendet} onclick={() => onsenden(g)}><i class="fa-solid {sendet === g.id ? 'fa-circle-notch fa-spin' : 'fa-upload'}"></i></button>
         <HaltenTaste klasse="wh-taste quadrat" titel="{g.name} endgültig verwerfen: 1 Sekunde halten. Die Aufnahme liegt nur auf diesem Gerät." gesperrt={!!sendet} onausgeloest={() => onverwerfen(g)}><i class="fa-solid fa-trash-can"></i></HaltenTaste>

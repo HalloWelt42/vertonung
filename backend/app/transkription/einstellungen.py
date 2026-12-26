@@ -63,6 +63,10 @@ class TranskriptionsEinstellungen(BaseModel):
                            description="Für Korrektur und Auswertung. Die App wählt das Modell, nie die Leitstelle; zur Wahl "
                                        "steht, was die Leitstelle dieser App für Text anbietet.")
 
+    abriss_min: int = Field(10, ge=2, le=720, title="Abgerissene Aufnahme ablegen nach",
+                            json_schema_extra={**TECHNIK, "einheit": "Minuten"},
+                            description="Der Ton kommt schon während der Aufnahme auf den Server. Meldet sich das Gerät so lange "
+                                        "nicht mehr, wird aus dem Angekommenen eine Notiz. Kommt der Rest später, wird er ergänzt.")
     abspiel_speicher_gb: int = Field(20, ge=1, le=500, title="Speicher für Abspielfassungen",
                                      json_schema_extra={**TECHNIK, "einheit": "GB"},
                                      description="Der Spieler nutzt eine gewandelte Fassung jeder Aufnahme (dadurch ohne Versatz "

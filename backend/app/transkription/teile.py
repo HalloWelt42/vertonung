@@ -27,6 +27,7 @@ from .sprachen import Sprachen
 from .modell.transkript import Transkript
 from .modell.woerterbuch import hinweis
 from .sprechererkennung import Schwellen
+from .stuecke import Stuecke
 from .suchindex import Suchindex
 from appkern.ton import Abspielfassungen, TonDienst, TonFehler
 from .vorschlaege import Vorschlaege
@@ -45,6 +46,7 @@ class Teile(Begleiter):
         self.index = Suchindex(geruest.db)
         self.vorschlaege = Vorschlaege(geruest.db)
         self.notizen = Notizen(geruest.db, self.index)
+        self.stuecke = Stuecke(self)
         self.abgleich = Abgleich(geruest, self.transkripte, self.index, self.notizen)
         e = lambda: geruest.einstellungen.stand  # noqa: E731
         self.mitlesen = Mitlesen(geruest.db, lambda: e().dienst_hoeren)

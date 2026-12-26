@@ -15,7 +15,9 @@ Oben wechselst du zwischen **Aufnehmen** und **Notizen**. Die runde rote Taste s
 
 Während der Aufnahme kannst du andere Notizen lesen. Ein roter Punkt an **Aufnehmen** zeigt, dass sie weiterläuft.
 
-Ist das Netz weg, bleibt die Aufnahme auf dem Gerät und steht oben in der Liste. Der Pfeil lädt sie hoch, sobald es wieder geht.
+Der Ton wird alle zwei Sekunden gesichert, auf dem Gerät und auf dem Server. Geht das Netz weg, läuft die Aufnahme weiter und das Fehlende kommt nach. Kommt etwas erst nach **Fertig** an, steht die Aufnahme so lange oben in der Liste.
+
+Reißt eine Aufnahme ab, etwa weil der Akku leer ist, macht die App nach zehn Minuten aus dem Angekommenen eine Notiz. Öffnest du die Notizen später auf demselben Gerät, wird der Rest ergänzt. Hast du die Notiz inzwischen bearbeitet, bleibt sie, wie sie ist, und die ganze Aufnahme kommt daneben. Die Zeit änderst du in den Einstellungen.
 
 **Weiter** nimmt an einer fertigen Notiz weiter auf. Der neue Ton kommt hinten dran, und nur er wird neu transkribiert.
 
@@ -28,7 +30,7 @@ Vor der Aufnahme wählst du, wie der Ton gespeichert wird. Die Wahl gilt auf die
 - **Sprache** reicht zum Diktieren und für Gespräche. **Gut** und **Sehr gut** lohnen sich für Musik und Geräusche.
 - **Stereo** geht nur, wenn dein Mikrofon zwei Kanäle liefert.
 
-Daneben steht, wie viel eine Minute und eine Stunde brauchen, wie viel auf dem Gerät frei ist und wie lange das reicht. Während der Aufnahme liegt der Ton auf dem Gerät. Danach kommt er in die Kellerwolke und wird dort, wenn nötig, in dein Format umgewandelt.
+Daneben steht, wie viel eine Minute und eine Stunde brauchen, wie viel auf dem Gerät frei ist und wie lange das reicht. Nach **Fertig** kommt die Notiz in die Kellerwolke und wird, wenn nötig, in dein Format umgewandelt.
 
 Wird der Speicher während der Aufnahme voll, sagt die App es und nimmt weiter auf. Lass die Seite dann offen, bis du **Fertig** gedrückt hast.
 

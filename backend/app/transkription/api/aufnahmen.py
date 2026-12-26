@@ -21,10 +21,11 @@ from appkern.auftraege import Auftrag
 from appkern.kellerwolke import Kellerwolke, KellerwolkeFehler, Knoten
 
 from ..ablage import orte
-from ..arten import FortsetzenEingabe, MarkerNeu, TranskribierenAnfrage, TranskribierenEingabe, UmwandelnEingabe
+from ..arten import FortsetzenEingabe, MarkerNeu, TranskribierenAnfrage, TranskribierenEingabe
 from ..einstellungen import SprecherWeg
 from ..sprachen import Sprache, SpracheEintrag
 from ..mitlesen import Bisher
+from ..stuecke import ablegen
 from ..teile import Teile
 from ..tonziel import Format, Tonziel
 from .gemeinsam import AuftragKurz, laufende, von
@@ -191,29 +192,12 @@ def router(teile: Teile) -> APIRouter:
         """Körper ist der Inhalt (roh, gestreamt) in den eigenen Ordner Aufnahmen (oder einen Unterordner davon, der bei
         Bedarf entsteht); ein belegter Name bekommt eine Zahl angehängt. Kommt der Ton in einem anderen Format als gewünscht,
         liegt er trotzdem sofort da; ein Auftrag wandelt ihn danach um."""
-        kw = teile.zugang()
-        ort = await eigener_ordner()
-        if unter := orte.unterordner(ordner):
-            ort = await kw.ordner(orte.ort(ort.pfad, unter))
-        sauber = orte.dateiname(name).removesuffix(orte.ENDUNG)
-        stamm, punkt, endung = sauber.rpartition(".")
-        stamm, endung = (stamm, f".{endung}") if punkt else (sauber, "")
-        if orte.art_der_aufnahme_name(sauber) is None and not (request.headers.get("content-type") or "").startswith(("audio/", "video/")):
-            raise HTTPException(422, "Keine Ton- oder Videodatei")
         typ = request.headers.get("content-type") or None
-        n = 1
-        while await kw.finden(orte.ort(ort.pfad, f"{stamm}{f' ({n})' if n > 1 else ''}{endung}")) is not None:
-            n += 1
-        frei = f"{stamm}{f' ({n})' if n > 1 else ''}{endung}"
-        k = await kw.schreiben(orte.ort(ort.pfad, frei), request.stream(), nur_neu=True, inhaltstyp=typ)
-        art = orte.art_der_aufnahme(k) or "ton"
-        await teile.notizen.eintragen(k, (await kw.ich()).zweig)
-        teile.nebenbei(teile.dauer_merken(k))
-        await g.protokoll.eintragen("aufnahme.hochgeladen", k.name, bezug_art="aufnahme", bezug_name=k.name)
+        if orte.art_der_aufnahme_name(name) is None and not (typ or "").startswith(("audio/", "video/")):
+            raise HTTPException(422, "Keine Ton- oder Videodatei")
         ziel = Tonziel(format=format, kbit=kbit, kanaele=kanaele) if format else None
-        if ziel and art == "ton" and not ziel.erfuellt(k.name):
-            await g.auftraege.einreihen("umwandeln", UmwandelnEingabe(aufnahme_id=k.id, ziel=ziel, von=von(konto)),
-                                        titel=f"{orte.anzeigename(k.name)}: {format.upper()}")
+        k = await ablegen(teile, request.stream(), name=name, ordner=ordner, typ=typ, ziel=ziel, von=von(konto))
+        art = orte.art_der_aufnahme(k) or "ton"
         return Aufnahme(id=k.id, name=k.name, pfad=k.pfad, art=art, groesse=k.groesse, inhaltstyp=k.inhaltstyp,
                         geaendert_am=k.geaendert_am, aufgenommen_am=orte.aufgenommen_am(k), stand="ohne", transkripte=[])
 

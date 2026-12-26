@@ -102,11 +102,6 @@ export const aufnahmeLoeschen = (id: string, mitTranskripten: boolean) =>
 export const aufnahmeMarker = (id: string, marker: { zeit: number; titel: string }[]) =>
   hole<{ zeit: number; titel: string }[]>(`/aufnahmen/${id}/marker`, { method: "PUT", ...json(marker) });
 // Eine Aufnahme aus dem Browser ablegen: hochladen, dann ihre Marker
-export async function aufnahmeAblegen(daten: Blob, info: Gespeichert, ordner = ""): Promise<Aufnahme> {
-  const datei = await aufnahmeHochladen(daten, info.name, ordner, info.ziel);
-  if (info.marker.length) await aufnahmeMarker(datei.id, info.marker);
-  return datei;
-}
 // In den Papierkorb (HELF-154): das Gespräch ganz (Aufnahme und Transkript), nur das Transkript oder nur die Aufnahme
 // (das Transkript bleibt mit seinem Text). Eine Stelle für Liste, Aufnahme und Transkript.
 export async function inPapierkorb(was: LoeschenWas, aufnahmeId: string | null, transkripte: string[], anfrage?: AnfrageId) {
@@ -117,11 +112,6 @@ export async function inPapierkorb(was: LoeschenWas, aufnahmeId: string | null, 
   }
 }
 
-// Weiter aufnehmen (HELF-154): der neue Ton kommt hinten an dieselbe Tondatei; ein Auftrag fügt zusammen und hängt,
-// wenn es ein Transkript gibt, den neuen Text an. Die Marker zählen ab dem neuen Ton.
-export const fortsetzen = (aufnahmeId: string, daten: Blob, info: Gespeichert) =>
-  hochladen<Auftrag>(`/api/v1/aufnahmen/${aufnahmeId}/fortsetzen${abfrage({ name: info.name, marker: JSON.stringify(info.marker) })}`,
-                     daten, info.name);
 export const aufnahmeTonAdresse = (id: string, anfrage?: AnfrageId) => mit(`/api/v1/inhalt/aufnahmen/${id}/ton`, anfrage);
 export const wellenform = (aufnahmeId: string, anfrage?: AnfrageId) =>
   hole<number[]>(mit(`/inhalt/aufnahmen/${aufnahmeId}/wellenform`, anfrage));

@@ -2,7 +2,7 @@
   // Notizen: links die Liste, rechts die gewählte Notiz oder die laufende Aufnahme; am Telefon eins nach dem anderen. Die
   // ausführlichen Ansichten (Bearbeiten, Kellerwolke, Sprecher, Wörterbuch) stehen als Unterseiten, siehe wege.ts.
   import { onMount, tick, type Snippet } from "svelte";
-  import { aufnahmeAlsDatei, aufnahmeVerwerfen, Auswahl, gehe, geraet, gespeicherteAufnahmen, HaltenTaste, navigation, Suchfeld, Tafel, uploadEntfernen, uploads, zurueck, type Gespeichert, type WahlSeite } from "appkern-oberflaeche";
+  import { aufnahmeAbschliessen, aufnahmenNachreichen, aufnahmeVerwerfen, Auswahl, beiRueckkehr, gehe, geraet, gespeicherteAufnahmen, HaltenTaste, navigation, Suchfeld, Tafel, uploadEntfernen, uploads, zurueck, type Gespeichert, type WahlSeite } from "appkern-oberflaeche";
   import * as api from "../lib/api";
   import { belegt, belegtFuer, mikrofonFuer } from "../lib/mikrofon.svelte";
   import { notizen } from "../lib/notizen.svelte";
@@ -24,6 +24,7 @@
   import TranskriptAnsicht from "../transkription/teile/TranskriptAnsicht.svelte";
   import Woerterbuch from "../transkription/teile/Woerterbuch.svelte";
 
+  const NACHREICHEN_MS = 30_000;
   const TEXTFILTER: [null | "ohne" | "mit", string][] = [[null, "Alle"], ["ohne", "Ohne Text"], ["mit", "Mit Text"]];
   let fehler = $state("");
   let meldung = $state("");
@@ -32,6 +33,7 @@
   let neuerOrdner = $state("");
   let liegend = $state<Gespeichert[]>([]);
   let sendet = $state<string | null>(null);
+  let holtNach = false;
   let auswahl = $state<string[] | null>(null);
   let hoerwahl = $state({ ...HOERANGABEN });
   let startet = $state(false);
@@ -53,9 +55,11 @@
 
   onMount(() => {
     mikrofonFuer("notiz");
-    void liegendeLaden();
+    void nachreichen();
     if (notizen.gesamt === null) void notizen.laden();         // eine Notiz direkt geöffnet: die Ordner fehlen noch
-    return notizen.verfolgen();
+    const uhr = setInterval(() => void nachreichen(), NACHREICHEN_MS);
+    const weg = [notizen.verfolgen(), beiRueckkehr(() => void nachreichen()), () => clearInterval(uhr)];
+    return () => weg.forEach((f) => f());
   });
   $effect(() => { if (!nimmtAuf) void liegendeLaden(); });
   $effect(() => { if (!meldung) return; const uhr = setTimeout(() => (meldung = ""), 6000); return () => clearTimeout(uhr); });
@@ -63,6 +67,20 @@
 
   async function liegendeLaden() {
     if (!belegt() && mikrofonFuer("notiz")) liegend = await gespeicherteAufnahmen();
+  }
+
+  /** Was abgerissen oder ohne Netz liegen geblieben ist, kommt von selbst nach, auch das Verwerfen */
+  async function nachreichen() {
+    await liegendeLaden();
+    if (belegt() || sendet || holtNach) return;
+    holtNach = true;
+    try {
+      const da = await aufnahmenNachreichen();
+      if (da.length) await notizen.laden();
+      await liegendeLaden();
+    } finally {
+      holtNach = false;
+    }
   }
 
   async function machen(arbeit: () => Promise<unknown>) {
@@ -99,12 +117,9 @@
   const senden = (g: Gespeichert) => machen(async () => {
     sendet = g.id;
     try {
-      const f = await aufnahmeAlsDatei(g.id);
-      if (!f) return;
-      const neu = await tapi.aufnahmeAblegen(f.daten, f.info, notizen.filter.ordner ?? "");
-      await aufnahmeVerwerfen(g.id);
+      const id = await aufnahmeAbschliessen(g.id);
       await liegendeLaden();
-      fertig(neu.id);
+      if (id) fertig(id);
     } finally {
       sendet = null;
     }

@@ -82,7 +82,8 @@ Neu mit HELF-653 und HELF-657, Aufnehmen und Liste getrennt mit HELF-713. Durchg
 | Format, Qualität, Kanäle, Rauschen, Lautstärke | Spalte rechts | Taste über der runden Taste |
 | Verbrauch, freier Platz, Restzeit | Spalte rechts | unter der Uhr, ausführlich in der Tonqualität |
 | Aufnahme verwerfen | Papierkorb 1 Sekunde halten | Mehr, 1 Sekunde halten |
-| Aufnahme nur auf dem Gerät: hochladen, löschen | oben in der Liste | gleich |
+| Aufnahme nur auf dem Gerät oder wird nachgereicht: hochladen, löschen | oben in der Liste | gleich |
+| Ob der Ton während der Aufnahme schon auf dem Server liegt | Zeile Gesichert neben der Aufnahme | hinter der Größe unter der Uhr |
 | Suche in Namen und Text | Leiste oben | Lupe im Kopf |
 | Filter Sprache, Sprecher, ohne Text | Mehr | Mehr |
 | Ordner anlegen, umbenennen, löschen, Notiz verschieben | Spalte links, Auswahl an der Notiz | Mehr in der Liste, Mehr an der Notiz |

@@ -29,7 +29,7 @@ def app_bauen(daten: Path, transport: httpx.AsyncBaseTransport | None = None) ->
                       oberflaeche=WURZEL / "frontend" / "dist", transport=transport, gleichzeitig=GLEICHZEITIG,
                       angebote=[*ANGEBOTE, *transkription.ANGEBOTE])
     teile = Teile(geruest)
-    geruest.begleiter_anmelden(teile, teile.transkription, teile.transkription.abgleich)
+    geruest.begleiter_anmelden(teile, teile.transkription, teile.transkription.abgleich, teile.transkription.stuecke)
     geruest.auftraege.anmelden(*arten(teile), *transkription.arten(teile.transkription))
     app = geruest.fastapi()
     app.state.geruest = geruest

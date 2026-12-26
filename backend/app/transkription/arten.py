@@ -551,7 +551,7 @@ def arten(teile: Teile) -> list[Art]:
                 alt = [m for m in quelle.felder.get(orte.FELD_MARKER) or [] if isinstance(m, dict)]
                 dazu = [{"zeit": round(ab + m.zeit, 3), "titel": m.titel} for m in e.marker]
                 try:
-                    await kw.felder_setzen(quelle.id, {orte.FELD_DAUER: round(dauer, 1),
+                    await kw.felder_setzen(quelle.id, {orte.FELD_DAUER: round(dauer, 1), orte.FELD_ABGERISSEN: None,
                                                        orte.FELD_MARKER: sorted([*alt, *dazu], key=lambda m: m["zeit"])})
                 except KellerwolkeFehler:
                     pass
