@@ -18,8 +18,10 @@ class Notizen {
   suche = $state("");
   laedt = $state(false);
   fehler = $state("");
-  /** die laufende Aufnahme ist zu sehen (sonst eine Notiz, während sie weiterläuft) */
-  zeigtAufnahme = $state(false);
+  /** Name und Ordner der nächsten Notiz; ohne eigenen Ordner gilt der gefilterte */
+  neu = $state({ name: "", ordner: null as string | null });
+  /** die Taste mit den drei Punkten im Kopf des Telefons öffnet das Menü der Ansicht darunter */
+  menue = $state(false);
   /** am Telefon steht der Name im Kopf der App: Antippen öffnet das Feld im Blatt */
   umbenennen = $state(false);
   /** zählt hoch, wenn sich an einer Notiz etwas geändert hat; das offene Blatt lädt dann nach */
@@ -91,7 +93,7 @@ class Notizen {
   }
 
   #auftrag(a: Auftrag): void {
-    if (a.art !== "transkribieren" && a.art !== "fortsetzen") return;
+    if (!["transkribieren", "fortsetzen", "umwandeln"].includes(a.art)) return;
     const id = String(a.eingabe.aufnahme_id ?? a.eingabe.quelle_id ?? "");
     const e = this.eintraege.find((x) => x.id === id);
     if (a.zustand === "wartet" || a.zustand === "laeuft") {

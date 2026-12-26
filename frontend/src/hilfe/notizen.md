@@ -11,13 +11,28 @@ Hier liegen alle deine Aufnahmen und ihr Text: kurze Gedanken, Gespräche, Inter
 
 ## Aufnehmen {#aufnehmen}
 
-**Aufnehmen** startet sofort. Mit der **Mitschrift** siehst du schon beim Sprechen, was verstanden wurde. **Marke** merkt sich eine Stelle, **Pause** hält an, **Fertig** legt die Notiz ab. Willst du die Aufnahme nicht behalten, halte den Papierkorb eine Sekunde.
+Oben wechselst du zwischen **Aufnehmen** und **Notizen**. Die runde rote Taste startet, **Fertig** legt die Notiz ab. Mit der **Mitschrift** siehst du schon beim Sprechen, was verstanden wurde. **Marke** merkt sich eine Stelle, **Pause** hält an. Willst du die Aufnahme nicht behalten, halte den Papierkorb eine Sekunde. Am Telefon steht **Verwerfen** unter den drei Punkten, dort auch der Name, der Ordner und das Mikrofon.
 
-Während der Aufnahme kannst du andere Notizen lesen. Sie steht oben in der Liste, ein Klick führt zurück.
+Während der Aufnahme kannst du andere Notizen lesen. Ein roter Punkt an **Aufnehmen** zeigt, dass sie weiterläuft.
 
 Ist das Netz weg, bleibt die Aufnahme auf dem Gerät und steht oben in der Liste. Der Pfeil lädt sie hoch, sobald es wieder geht.
 
 **Weiter** nimmt an einer fertigen Notiz weiter auf. Der neue Ton kommt hinten dran, und nur er wird neu transkribiert.
+
+## Tonqualität {#ton}
+
+Vor der Aufnahme wählst du, wie der Ton gespeichert wird. Die Wahl gilt auf diesem Gerät, bis du sie änderst.
+
+- **MP3** läuft überall, **Opus** klingt bei gleicher Größe besser, **M4A** passt gut zu Apple-Geräten.
+- **FLAC** und **WAV** speichern den Ton ohne Verlust und brauchen viel mehr Platz, WAV am meisten.
+- **Sprache** reicht zum Diktieren und für Gespräche. **Gut** und **Sehr gut** lohnen sich für Musik und Geräusche.
+- **Stereo** geht nur, wenn dein Mikrofon zwei Kanäle liefert.
+
+Daneben steht, wie viel eine Minute und eine Stunde brauchen, wie viel auf dem Gerät frei ist und wie lange das reicht. Während der Aufnahme liegt der Ton auf dem Gerät. Danach kommt er in die Kellerwolke und wird dort, wenn nötig, in dein Format umgewandelt.
+
+Wird der Speicher während der Aufnahme voll, sagt die App es und nimmt weiter auf. Lass die Seite dann offen, bis du **Fertig** gedrückt hast.
+
+**Weiter** an einer fertigen Notiz behält das Format der Notiz.
 
 ## Text {#text}
 
@@ -27,11 +42,11 @@ Der Stift öffnet die ausführliche Ansicht: Text verbessern, Sprecher zuordnen,
 
 ## Vertonen {#vertonen}
 
-**Vertonen** liest den Text mit der gewählten Stimme vor. Der Pfeil daneben zeigt alle Stimmen, jede lässt sich vorher anhören. Das Ergebnis findest du unter Vertonen.
+**Vertonen** liest den Text mit der gewählten Stimme vor. Ihr Name steht daneben. Ein Klick darauf zeigt alle Stimmen, jede lässt sich vorher anhören. Stimme und Tempo merkt sich die App auf diesem Gerät, deine letzten drei stehen oben unter **Zuletzt gewählt**. Das Ergebnis findest du unter Vertonen.
 
 ## Ordnen und finden {#ordnen}
 
-Den Namen änderst du mit einem Klick darauf, den Ordner in der Auswahl daneben. **Suchen** findet auch Wörter mitten im Text. Unter **Mehr** filterst du nach Sprache, Sprecher oder Notizen ohne Text.
+Den Namen änderst du mit einem Klick darauf, den Ordner in der Auswahl daneben, am Telefon unter den drei Punkten. **Suchen** findet auch Wörter mitten im Text. Unter **Mehr** filterst du nach Sprache, Sprecher oder Notizen ohne Text.
 
 Eigene Dateien kommen über **Hochladen** dazu, oder du ziehst sie ins Fenster. **Aus der Kellerwolke** transkribiert Dateien dort, wo sie liegen.
 

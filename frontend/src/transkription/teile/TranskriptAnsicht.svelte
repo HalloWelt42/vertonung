@@ -149,8 +149,7 @@
     await aufnehmenAn({ aufnahmeId: antwort.aufnahme_id, name: antwort.transkript.name, ab_s: antwort.transkript.dauer_s,
                         transkript: true });
     if (!aufnahme.laeuft) { fehler = aufnahme.fehler; return; }
-    notizen.zeigtAufnahme = true;              // weiter geht es im Aufnahmeblatt der Notizen
-    gehe(wege.notiz(antwort.aufnahme_id));
+    gehe(wege.AUFNEHMEN);
   }
 
   async function loeschenJetzt(was: LoeschenWas) {

@@ -8,6 +8,7 @@
     { "name": "plan-vorlesen", "abfrage": "/api/v1/plaene?art=vorlesen&anzahl=1", "pfad": "/vertonen/{eintraege.0.id}" },
     { "name": "stimmen", "pfad": "/stimmen" },
     { "name": "notizen", "pfad": "/notizen" },
+    { "name": "aufnehmen", "pfad": "/notizen/aufnehmen" },
     { "name": "notiz", "abfrage": "/api/v1/notizen?anzahl=1", "pfad": "/notizen/{eintraege.0.id}" },
     { "name": "sprecher", "pfad": "/notizen/sprecher" },
     { "name": "woerterbuch", "pfad": "/notizen/woerterbuch" },

@@ -58,3 +58,11 @@ def transkribieren(e: Werte, erg: Werte | None) -> list[Angabe]:
         aus += _zeilen("ergebnis", ("Dauer", _dauer(erg.get("dauer_s"))), ("Beiträge", erg.get("segmente")),
                        ("Sprecher", erg.get("sprecher") or None), ("Liegt in", erg.get("pfad")))
     return aus
+
+
+def umwandeln(e: Werte, erg: Werte | None) -> list[Angabe]:
+    ziel = e.get("ziel") or {}
+    kbit = f", {ziel['kbit']} kbit/s" if ziel.get("kbit") else ""
+    kanaele = "Stereo" if ziel.get("kanaele") == 2 else "Mono"
+    aus = _zeilen("eingabe", ("Von", e.get("von")), ("Format", f"{str(ziel.get('format', '')).upper()}{kbit}, {kanaele}"))
+    return aus + (_zeilen("ergebnis", ("Größe", f"{erg['groesse'] / 1024**2:.2f} MB".replace(".", ","))) if erg and erg.get("groesse") else [])

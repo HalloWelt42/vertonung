@@ -1,10 +1,10 @@
 <script lang="ts">
   // Notizen: links die Liste, rechts die gewählte Notiz oder die laufende Aufnahme; am Telefon eins nach dem anderen. Die
   // ausführlichen Ansichten (Bearbeiten, Kellerwolke, Sprecher, Wörterbuch) stehen als Unterseiten, siehe wege.ts.
-  import { onMount, type Snippet } from "svelte";
-  import { aufnahme, aufnahmeAlsDatei, aufnahmeVerwerfen, Auswahl, gehe, geraet, gespeicherteAufnahmen, HaltenTaste, navigation, Suchfeld, Tafel, uploadEntfernen, uploads, zurueck, type Gespeichert, type WahlSeite } from "appkern-oberflaeche";
+  import { onMount, tick, type Snippet } from "svelte";
+  import { aufnahmeAlsDatei, aufnahmeVerwerfen, Auswahl, gehe, geraet, gespeicherteAufnahmen, HaltenTaste, navigation, Suchfeld, Tafel, uploadEntfernen, uploads, zurueck, type Gespeichert, type WahlSeite } from "appkern-oberflaeche";
   import * as api from "../lib/api";
-  import { aufnehmenFuer, belegt, belegtFuer, mikrofonFuer } from "../lib/mikrofon.svelte";
+  import { belegt, belegtFuer, mikrofonFuer } from "../lib/mikrofon.svelte";
   import { notizen } from "../lib/notizen.svelte";
   import type { Notiz } from "../lib/notiztypen";
   import { telefonkopf } from "../lib/telefonkopf.svelte";
@@ -15,6 +15,7 @@
   import NotizBlatt from "../teile/notizen/NotizBlatt.svelte";
   import NotizListe from "../teile/notizen/NotizListe.svelte";
   import * as tapi from "../transkription/lib/api";
+  import { fortsetzung } from "../transkription/lib/fortsetzung.svelte";
   import { sprachOptionen } from "../transkription/lib/sprachen.svelte";
   import * as wege from "../transkription/lib/wege";
   import AufnahmeAnsicht from "../transkription/teile/AufnahmeAnsicht.svelte";
@@ -35,15 +36,15 @@
   let hoerwahl = $state({ ...HOERANGABEN });
   let startet = $state(false);
   let zieht = $state(false);
+  let sucht = $state(false);                 // Telefon: das Suchfeld steht im Kopf statt des Umschalters
   let sprechernamen = $state<string[]>([]);
   let kette = $state<WahlSeite["kette"]>([]);
   let suche = $state("");                    // in der Dateiwahl der Kellerwolke
 
   const ort = $derived(wege.ort());
   const nimmtAuf = $derived(belegtFuer("notiz"));
-  const zeigtAufnahme = $derived(nimmtAuf && notizen.zeigtAufnahme);
   const kennung = $derived(ort.unterseite ? null : ort.kennung);
-  const gewaehlt = $derived(zeigtAufnahme ? null : kennung ?? (geraet.mobil ? null : notizen.eintraege[0]?.id ?? null));
+  const gewaehlt = $derived(ort.aufnehmen ? null : kennung ?? (geraet.mobil ? null : notizen.eintraege[0]?.id ?? null));
   const viele = $derived(notizen.ordner.length > 4);
   const ohneOrdner = $derived(notizen.alle - notizen.ordner.reduce((a, o) => a + o.anzahl, 0));
   const ordnerfeld = $derived([{ wert: null as string | null, titel: `Alle ${notizen.alle}` }, ...notizen.ordner.map((o) => ({ wert: o.ordner as string | null, titel: `${o.ordner} ${o.anzahl}` })),
@@ -73,29 +74,25 @@
     }
   }
 
-  function aufnehmenJetzt() {
-    notizen.zeigtAufnahme = true;
+  function reiter(ziel: string) {
+    tafel = null;
     fehler = "";
-    void aufnehmenFuer("notiz").then(() => { if (!aufnahme.laeuft) { fehler = aufnahme.fehler; notizen.zeigtAufnahme = false; } });
+    gehe(ziel, true);
   }
-
   function oeffnen(n: Notiz) {
     if (auswahl) auswahl = auswahl.includes(n.id) ? auswahl.filter((x) => x !== n.id) : [...auswahl, n.id];
-    else {
-      notizen.zeigtAufnahme = false;
-      gehe(wege.notiz(n.id), !geraet.mobil);
-    }
+    else gehe(wege.notiz(n.id), !geraet.mobil);
   }
 
   function fertig(id: string) {
-    notizen.zeigtAufnahme = false;
+    if (ort.aufnehmen) gehe(wege.LISTE, true);          // "Zurück" führt von der neuen Notiz zur Liste
     gehe(wege.notiz(id), !geraet.mobil);
     notizen.geaendert(id);
   }
 
   function nichtAbgelegt(m: string) {
     fehler = `Hochladen ging nicht (${m}). Die Aufnahme liegt sicher auf diesem Gerät.`;
-    notizen.zeigtAufnahme = false;
+    gehe(wege.LISTE, true);
     void liegendeLaden();
   }
 
@@ -152,6 +149,17 @@
     }
   });
 
+  function suchenBeginnen() {
+    sucht = true;
+    tafel = null;
+    void tick().then(() => document.querySelector<HTMLInputElement>(".wh-kopfzeile .wh-suche input")?.focus());
+  }
+  function suchenEnde() {
+    sucht = false;
+    if (!notizen.suche) return;
+    notizen.suche = "";
+    notizen.suchen();
+  }
   function mehr() {
     tafel = tafel === "mehr" ? null : "mehr";
     if (tafel && !sprechernamen.length) void tapi.sprecherNamen().then((n) => (sprechernamen = n)).catch(() => {});
@@ -163,13 +171,16 @@
 
 {#snippet suchen_()}<Suchfeld bind:wert={notizen.suche} klasse="wh-suche" placeholder="Suchen" aria-label="Notizen durchsuchen" oninput={() => notizen.suchen()} />{/snippet}
 {#snippet mehrtaste()}<button class={["wh-taste quadrat", { an: tafel === "mehr" || notizen.gefiltert }]} data-tafeltaste title={notizen.gefiltert ? "Mehr, Filter aktiv" : "Mehr"} aria-label="Mehr" aria-expanded={tafel === "mehr"} onclick={mehr}><i class="fa-solid {notizen.gefiltert ? 'fa-filter' : 'fa-ellipsis-vertical'}"></i></button>{/snippet}
-{#snippet aufnahmetaste()}<button class={["wh-taste haupt", { quadrat: geraet.mobil }]} title={belegt() ? "Es läuft schon eine Aufnahme" : "Aufnehmen"} aria-label="Aufnehmen" disabled={belegt()} onclick={aufnehmenJetzt}><i class="fa-solid fa-microphone"></i>{geraet.mobil ? "" : "Aufnehmen"}</button>{/snippet}
-{#snippet rueck(ziel: string)}<button class="wh-taste quadrat still" title="Zurück" aria-label="Zurück" onclick={() => { if (zeigtAufnahme) notizen.zeigtAufnahme = false; else zurueck(ziel); }}><i class="fa-solid fa-chevron-left"></i></button>{/snippet}
+{#snippet umschalter()}<span class="wh-wahl tn-umschalter"><button class={{ an: ort.aufnehmen }} aria-pressed={ort.aufnehmen} onclick={() => reiter(wege.AUFNEHMEN)}>{#if nimmtAuf}<span class="tn-punkt"></span>{/if}Aufnehmen</button><button class={{ an: !ort.aufnehmen }} aria-pressed={!ort.aufnehmen} onclick={() => reiter(wege.LISTE)}>Notizen {notizen.alle || ""}</button></span>{/snippet}
+{#snippet menuetaste()}<button class={["wh-taste quadrat", { an: notizen.menue }]} data-tafeltaste title="Mehr" aria-label="Mehr" aria-expanded={notizen.menue} onclick={() => (notizen.menue = !notizen.menue)}><i class="fa-solid fa-ellipsis-vertical"></i></button>{/snippet}
+{#snippet rueck(ziel: string)}<button class="wh-taste quadrat still" title="Zurück" aria-label="Zurück" onclick={() => zurueck(ziel)}><i class="fa-solid fa-chevron-left"></i></button>{/snippet}
 {#snippet kopf(marken: Snippet)}
   <div class="wh-kopfzeile">
-    {#if zeigtAufnahme}{@render rueck(wege.LISTE)}<b>Aufnahme</b>{@render marken()}
-    {:else if kennung}{@render rueck(wege.LISTE)}<button class="tn-kopfname" title="Umbenennen" onclick={() => (notizen.umbenennen = true)}>{navigation.titel || "Notiz"}</button>{@render marken()}
-    {:else}{@render suchen_()}{@render marken()}{@render mehrtaste()}{@render aufnahmetaste()}{/if}
+    {#if ort.aufnehmen && nimmtAuf}{#if fortsetzung.ziel}<b class="tn-kopftitel">Weiter in {fortsetzung.ziel.name}</b>{:else}<button class="tn-kopfname tn-kopftitel" title="Name der Notiz" data-tafeltaste onclick={() => (notizen.menue = true)}>{notizen.neu.name || "Neue Notiz"}</button>{/if}{@render marken()}{@render menuetaste()}
+    {:else if ort.aufnehmen}{@render umschalter()}{@render marken()}
+    {:else if kennung}{@render rueck(wege.LISTE)}<button class="tn-kopfname" title="Umbenennen" onclick={() => (notizen.umbenennen = true)}>{navigation.titel || "Notiz"}</button>{@render marken()}{@render menuetaste()}
+    {:else if sucht || notizen.suche}{@render suchen_()}{@render marken()}<button class="wh-taste quadrat" title="Suche schließen" aria-label="Suche schließen" onclick={suchenEnde}><i class="fa-solid fa-xmark"></i></button>
+    {:else}{@render umschalter()}{@render marken()}<button class="wh-taste quadrat" title="Suchen" aria-label="Suchen" onclick={suchenBeginnen}><i class="fa-solid fa-magnifying-glass"></i></button>{@render mehrtaste()}{/if}
   </div>
 {/snippet}
 {#snippet kopfUnterseite(marken: Snippet)}<div class="wh-kopfzeile">{@render rueck(ort.unterseite === "transkript" && ort.kennung ? wege.notiz(ort.kennung) : wege.LISTE)}<b>{navigation.titel || UNTERTITEL[ort.unterseite ?? "transkript"]}</b>{@render marken()}</div>{/snippet}
@@ -220,11 +231,14 @@
   <div class={["vt-platz", { hoch: geraet.mobil && !geraet.quer, quer: geraet.quer }]}>
     {#if !geraet.mobil}
       <div class="vt-leiste">
+        {@render umschalter()}
+        {#if !ort.aufnehmen}
         {#if viele}<div class="wh-feld tn-ordnerfeld"><Auswahl wert={notizen.filter.ordner} optionen={ordnerfeld} titel="Ordner" onwahl={(o) => notizen.filtern({ ordner: o })} /></div>{:else}<span class="wh-wahl">{#each ordnerfeld as o (o.wert ?? "alle")}<button class={{ an: notizen.filter.ordner === o.wert }} aria-pressed={notizen.filter.ordner === o.wert} onclick={() => notizen.filtern({ ordner: o.wert })}>{o.titel}</button>{/each}</span>{/if}
         <span class="tn-anker"><button class={["wh-taste quadrat", { an: tafel === "ordner" }]} data-tafeltaste title="Ordner anlegen" aria-label="Ordner anlegen" aria-expanded={tafel === "ordner"} onclick={() => (tafel = tafel === "ordner" ? null : "ordner")}><i class="fa-solid fa-folder-plus"></i></button>
           {#if tafel === "ordner"}<Tafel titel="Neuer Ordner" zeigen={false} klasse="tn-tafel links" onschliessen={() => (tafel = null)}>{@render ordnerformular()}</Tafel>{/if}</span>
         {@render suchen_()}
-        <div class="vt-gruppe"><span class="tn-anker">{@render mehrtaste()}{#if tafel === "mehr"}{@render mehrTafel()}{/if}</span>{@render aufnahmetaste()}</div>
+        <div class="vt-gruppe"><span class="tn-anker">{@render mehrtaste()}{#if tafel === "mehr"}{@render mehrTafel()}{/if}</span></div>
+        {/if}
       </div>
     {/if}
     <!-- schwebend: eine Meldung, die kommt oder geht, darf die Seite unter dem Finger nicht verschieben -->
@@ -233,19 +247,19 @@
       {#if meldung}<p class="vt-meldung" role="status">{meldung}<button class="wh-taste quadrat still" title="Schließen" aria-label="Schließen" onclick={() => (meldung = "")}><i class="fa-solid fa-xmark"></i></button></p>{/if}
       {#each uploads.liste as u (u.id)}<p class={u.fehler ? "vt-fehler" : "vt-meldung"} role="status"><i class="fa-solid {u.fehler ? 'fa-triangle-exclamation' : 'fa-upload'}"></i>{u.name}: {u.fehler || (u.fertig ? "da" : `${u.groesse ? Math.round((u.gesendet / u.groesse) * 100) : 0} %`)}{#if u.fehler}<button class="wh-taste quadrat still" title="Schließen" aria-label="Schließen" onclick={() => uploadEntfernen(u.id)}><i class="fa-solid fa-xmark"></i></button>{/if}</p>{/each}
     </div>
-    <div class={["tn-zwei", { zieht }]}>
-      {#if !geraet.mobil || (!kennung && !zeigtAufnahme)}<NotizListe {gewaehlt} {auswahl} {liegend} {sendet} onoeffnen={oeffnen} onaufnahme={() => (notizen.zeigtAufnahme = true)} onsenden={(g) => void senden(g)} onverwerfen={(g) => void verwerfen(g)} />{/if}
-      {#if zeigtAufnahme}<div class="tn-rechts"><AufnahmeBlatt onfertig={fertig} onfehler={nichtAbgelegt} /></div>
-      {:else if gewaehlt}<div class="tn-rechts">{#key gewaehlt}<NotizBlatt id={gewaehlt} />{/key}</div>
+    {#if ort.aufnehmen}<AufnahmeBlatt onfertig={fertig} onfehler={nichtAbgelegt} />
+    {:else}<div class={["tn-zwei", { zieht }]}>
+      {#if !geraet.mobil || !kennung}<NotizListe {gewaehlt} {auswahl} {liegend} {sendet} onoeffnen={oeffnen} onaufnahme={() => gehe(wege.AUFNEHMEN, !geraet.mobil)} onsenden={(g) => void senden(g)} onverwerfen={(g) => void verwerfen(g)} />{/if}
+      {#if gewaehlt}<div class="tn-rechts">{#key gewaehlt}<NotizBlatt id={gewaehlt} />{/key}</div>
       {:else if !geraet.mobil}<div class="tn-rechts"><div class="wh-blatt tn-blatt"></div></div>{/if}
-    </div>
+    </div>{/if}
     {#if auswahl}
       <div class={["tn-mehrere", { telefon: geraet.mobil }]}>
         <b>{auswahl.length} gewählt</b><Hoerwahl bind:wahl={hoerwahl} />
         <span class={["tn-tasten", { "wh-telefon": geraet.mobil }]}><button class="wh-taste" onclick={() => (auswahl = null)}>Abbrechen</button><button class="wh-taste haupt" disabled={!auswahl.length || startet} onclick={() => void mehrereTranskribieren()}><i class="fa-solid {startet ? 'fa-circle-notch fa-spin' : 'fa-closed-captioning'}"></i>Transkribieren</button></span>
       </div>
     {/if}
-    {#if geraet.quer}<div class="wh-querleiste">{#if kennung || zeigtAufnahme}{@render rueck(wege.LISTE)}{:else}{@render aufnahmetaste()}{@render mehrtaste()}{/if}</div>{/if}
+    {#if geraet.quer}<div class="wh-querleiste">{#if kennung}{@render rueck(wege.LISTE)}{@render menuetaste()}{:else if ort.aufnehmen}{#if nimmtAuf}{@render menuetaste()}{:else}<button class="wh-taste quadrat" title="Notizen" aria-label="Notizen" onclick={() => reiter(wege.LISTE)}><i class="fa-solid fa-list-ul"></i></button>{/if}{:else}<button class="wh-taste quadrat" title="Aufnehmen" aria-label="Aufnehmen" onclick={() => reiter(wege.AUFNEHMEN)}><i class="fa-solid fa-microphone"></i></button>{@render mehrtaste()}{/if}</div>{/if}
     {#if tafel === "mehr" && geraet.mobil}{@render mehrTafel()}{/if}
   </div>
 {/if}

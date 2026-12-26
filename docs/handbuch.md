@@ -30,7 +30,9 @@ nur, wenn sie auf der Erlaubnisliste steht; der Server erzwingt das.
 Unter Notizen nimmt sie auf und schreibt mit, ordnet Aufnahmen und Texte, erkennt Sprecher und sucht mitten im Text
 (HELF-653, HELF-657). Der Text liegt als `<Name>.transkript.json` neben seiner Aufnahme (Format `transkript/1`). Andere
 Apps bestellen Transkripte über die Aktion `transkribieren` der Kellerwolke oder direkt über `/api/v1/transkribieren`;
-[[Klartext]] legt Notizen über `/api/v1/notizen` auf seine Seiten.
+[[Klartext]] legt Notizen über `/api/v1/notizen` auf seine Seiten. Format, Qualität und Kanäle einer Aufnahme wählt man vorher;
+nimmt der Browser etwas anderes auf, wandelt der Auftrag `umwandeln` die Datei über den Tondienst um. Misslingt das,
+bleibt sie, wie sie ankam (HELF-713).
 
 Gerechnet wird nie auf dem Pi: Sprechen, Klonen, Hören und Sprecher erkennen kommen aus dem [[Klangwerk]] über die [[Leitstelle]], ebenso die
 Tonarbeit (messen, blenden, legen, kodieren) über den Tondienst; im Container gibt es kein ffmpeg. Kunden sind unter
@@ -135,6 +137,10 @@ wegen seiner kürzeren Dauer wiederholt oder durch eine andere Stimme ersetzt (H
 - Das Mikrofon geht nicht: die Seite muss über HTTPS kommen ({{adresse}}), und das Gerät muss der Hausstelle vertrauen.
 - Eine Aufnahme steht als "Nur auf diesem Gerät" in der Liste: beim Fertigstellen fehlte das Netz oder die Kellerwolke;
   der Pfeil lädt sie hoch.
+- "Dieses Gerät kann nichts mehr ablegen": der Speicher des Browsers ist voll. Die Aufnahme läuft weiter, liegt aber nur
+  in der offenen Seite; "Fertig" lädt sie ganz hoch.
+- Eine Notiz liegt nicht im gewählten Format: der Auftrag "Aufnahme umwandeln" wartet auf den Tondienst oder ist
+  gescheitert, siehe Aufträge.
 - "Weiter aufnehmen" meldet übersteuerten Ton: der Tondienst ist älter als Klangwerk 0.11.2.
 - In einem Transkript fehlt Gesprochenes: was der Hördienst auch beim zweiten Mal nicht sicher hört, steht als
   `erzeugt_mit.luecken` in der Transkriptdatei. Neu transkribieren; der bisherige Stand bleibt als Version.

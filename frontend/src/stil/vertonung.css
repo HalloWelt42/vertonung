@@ -8,7 +8,7 @@
 .vt-platz:is(.hoch, .quer) .wh-blatt { margin-inline: 0; border-radius: 0; box-shadow: none; }
 .vt-leiste { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--a2); padding: var(--a2) var(--a4) var(--a3); }
 .vt-leiste h1 { margin: 0; max-width: 360px; min-width: 0; font-size: var(--titel); font-weight: 600; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.vt-leiste > .wh-suche.suche { flex: 1 1 140px; max-width: 320px; }
+.vt-leiste > .wh-suche.suche { flex: 1 1 96px; max-width: 320px; }
 .vt-gruppe { display: flex; gap: var(--a2); margin-inline-start: auto; }
 .vt-rollenfelder { position: relative; display: flex; flex-wrap: wrap; gap: var(--a2); min-width: 0; }
 .vt-rollenfelder > .wh-feld { max-width: 260px; }
@@ -155,3 +155,4 @@
 /* quer: neben dem Prozentwert ist kein Platz für das Zeichen */
 .vt-platz .wh-querleiste > .wh-taste.haupt:disabled > i:not(:last-child) { display: none; }
 .vt-platz .wh-querleiste > .wh-taste.haupt:disabled { font-size: var(--klein); letter-spacing: -.02em; }
+@media (max-width: 1000px) { .vt-leiste > .wh-suche.suche { padding-inline: var(--a2); gap: 6px; } }

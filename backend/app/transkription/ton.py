@@ -6,7 +6,9 @@ Höchstlänge geschnitten. Messen, Wandeln und Ausschneiden kommen aus dem Appke
 
 from __future__ import annotations
 
+import wave
 from dataclasses import dataclass
+from pathlib import Path
 
 from appkern.ton import Pause
 
@@ -59,3 +61,22 @@ def bereich_einpassen(von: float, bis: float, pausen: list[Pause], dauer: float,
     if b - a < 1.0:
         raise ValueError(f"Ausschnitt zu kurz ({von:g} bis {bis:g} s)")
     return a, b
+
+
+def aneinander(dateien: list[Path], ziel: Path) -> Path:
+    """WAV-Dateien gleicher Art hintereinander, als Bytekopie in Stücken (kein Rechnen, alle Kanäle bleiben)."""
+    with wave.open(str(ziel), "wb") as z:
+        art = None
+        for datei in dateien:
+            with wave.open(str(datei), "rb") as q:
+                diese = (q.getnchannels(), q.getsampwidth(), q.getframerate())
+                if art is None:
+                    z.setnchannels(diese[0])
+                    z.setsampwidth(diese[1])
+                    z.setframerate(diese[2])
+                elif diese != art:
+                    raise ValueError(f"Ton passt nicht zusammen: {diese} an {art}")
+                art = diese
+                while daten := q.readframes(diese[2]):
+                    z.writeframesraw(daten)
+    return ziel

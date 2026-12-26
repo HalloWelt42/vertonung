@@ -1,7 +1,7 @@
 // Aufrufe für Aufnahmen und Transkripte (über `hole` der Schale: Anmeldung, Fehler, Verbindungsstand).
 import { einstellungWert } from "../../lib/api";
 import type { ErkennenWeg, SprecherWeg } from "./sprecherwahl";
-import { hochladen, hole, json, type Auftrag, type Gespeichert } from "appkern-oberflaeche";
+import { hochladen, hole, json, type Auftrag, type Gespeichert, type TonZiel } from "appkern-oberflaeche";
 import type {
   Aufnahme, Bisher, AufnahmenSeite, ExportFormat, Ordner, Profil, TranskriptAntwort, Verzeichnis, Version, Vorlage, Vorschlag,
   Hoerdienst, LoeschenWas, Marker, Segment, Transkript, WoerterbuchStand,
@@ -27,8 +27,9 @@ function mit(pfad: string, anfrage: AnfrageId): string {
 // --- Aufnahmen --------------------------------------------------------------------------------------------------
 
 // Hochladen mit Fortschritt (Liste der laufenden: `uploads` aus dem Appkern)
-export const aufnahmeHochladen = (daten: Blob, name: string, ordner = "") =>
-  hochladen<Aufnahme>(`/api/v1/aufnahmen${abfrage({ name, ordner })}`, daten, name);
+// `ziel`: so soll der Ton am Ende liegen; kommt er anders an, wandelt ihn ein Auftrag um
+export const aufnahmeHochladen = (daten: Blob, name: string, ordner = "", ziel?: TonZiel) =>
+  hochladen<Aufnahme>(`/api/v1/aufnahmen${abfrage({ name, ordner, ...ziel })}`, daten, name);
 
 export const ordnerListe = () => hole<Ordner[]>("/aufnahmen/ordner");
 
@@ -102,7 +103,7 @@ export const aufnahmeMarker = (id: string, marker: { zeit: number; titel: string
   hole<{ zeit: number; titel: string }[]>(`/aufnahmen/${id}/marker`, { method: "PUT", ...json(marker) });
 // Eine Aufnahme aus dem Browser ablegen: hochladen, dann ihre Marker
 export async function aufnahmeAblegen(daten: Blob, info: Gespeichert, ordner = ""): Promise<Aufnahme> {
-  const datei = await aufnahmeHochladen(daten, info.name, ordner);
+  const datei = await aufnahmeHochladen(daten, info.name, ordner, info.ziel);
   if (info.marker.length) await aufnahmeMarker(datei.id, info.marker);
   return datei;
 }

@@ -1,12 +1,13 @@
 // Ein Mikrofon, zwei Zwecke: eine Stimmprobe (Stimmen) oder eine Notiz (mit Live-Mitschrift). Jeder Zweck hat seinen
 // eigenen Gerätespeicher, damit eine liegen gebliebene Notiz nie als Stimme abgelegt wird. Gewechselt wird nur, solange
 // nichts aufgenommen wird und keine Aufnahme auf eine Entscheidung wartet.
-import { aufnahme, aufnahmeEinrichten, aufnehmen } from "appkern-oberflaeche";
+import { aufnahme, aufnahmeEinrichten, aufnehmen, type AufnahmeEinrichtung } from "appkern-oberflaeche";
+import { tonwahl } from "./tonwahl";
 
 export type Zweck = "probe" | "notiz";
-const EINRICHTUNG = {
+const EINRICHTUNG: Record<Zweck, AufnahmeEinrichtung> = {
   probe: { app: "vertonung", hoeren: null, name: "Probe" },
-  notiz: { app: "vertonung-notizen", hoeren: "/hoeren", name: "Notiz" },
+  notiz: { app: "vertonung-notizen", hoeren: "/hoeren", name: "Notiz", ton: () => tonwahl.wahl },
 };
 
 // `speichert`: beendet, wird gerade hochgeladen

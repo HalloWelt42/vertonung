@@ -29,7 +29,7 @@
 
 <div class={["wh-blatt tn-liste", { telefon: geraet.mobil }]} bind:this={blatt} onscroll={() => (notizen.rollstelle = blatt?.scrollTop ?? 0)}>
   {#if nimmtAuf}
-    <button class={["tn-zeile", { an: notizen.zeigtAufnahme && !geraet.mobil }]} onclick={onaufnahme}>
+    <button class={"tn-zeile"} onclick={onaufnahme}>
       <span class="tn-vorn"><span class="tn-punkt"></span></span><b>{fortsetzung.ziel?.name ?? "Neue Notiz"}</b><span class="tn-zahl">{marke(aufnahme.dauer_ms / 1000)}</span>
       <small>{aufnahme.mitschrift.at(-1)?.text ?? "hört zu ..."}</small><small class="tn-zahl">jetzt</small>
     </button>

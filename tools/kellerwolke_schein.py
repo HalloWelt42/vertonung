@@ -220,6 +220,7 @@ def app_bauen(s: Speicher | None = None) -> FastAPI:
     async def neue_version(kennung: str, request: Request):
         k = s.holen(kennung)
         pruefen(k, request)
+        k["inhaltstyp"] = request.headers.get("content-type") or k["inhaltstyp"]
         return s.aus(s.inhalt(k, await request.body()))
 
     @app.get(A + "/knoten/{kennung}/versionen")

@@ -7,6 +7,7 @@
   import * as api from "../lib/api";
   import { FORMATE, SPRACHWAHL, SPRECHTEMPI } from "../lib/auswahlen";
   import { dateizweck } from "../lib/dateizweck";
+  import { stimmgedaechtnis } from "../lib/stimmgedaechtnis.svelte";
   import { telefonkopf } from "../lib/telefonkopf.svelte";
   import { ARTEN, SPRACHEN, type Art, type Format, type Quellvorschau, type StimmWahl } from "../lib/typen";
   import Feld from "./Feld.svelte";
@@ -19,7 +20,7 @@
   const NACHSEHEN_MS = 10_000;
   let name = $state("");
   let text = $state("");
-  let stimme = $state<StimmWahl>({ art: "katalog", name: null });      // leer: die Vorgabe des Sprechdienstes
+  const stimme = $derived<StimmWahl>(stimmgedaechtnis.wahl ?? { art: "katalog", name: null });
   let rollen = $state<Record<string, StimmWahl>>({});
   let format = $state<Format>("mp3");
   let tempo = $state(1);
@@ -47,7 +48,7 @@
   });
 
   onMount(() => {
-    void api.einstellungWert<string>("stimme_vorgabe").then((v) => { if (v) stimme = { art: "katalog", name: v }; }).catch(() => {});
+    stimmgedaechtnis.laden();
     void api.einstellungWert<Format>("format").then((v) => { if (v) format = v; }).catch(() => {});
     void api.einstellungWert<string>("sprache").then((v) => { if (v) sprache = v; }).catch(() => {});
   });
@@ -150,7 +151,7 @@
     <div class="wh-blatt wh-dateien">{#key `${art}/${ordner}`}<Dateiwahl {zweck} {ordner} bind:kette />{/key}</div>
   {:else}
     <div class="vt-angaben wh-telefon-frei">
-      <StimmFeld wahl={stimme} farbe={1} zweizeilig onwahl={(w) => (stimme = w)} />
+      <StimmFeld wahl={stimme} farbe={1} zweizeilig onwahl={(w) => stimmgedaechtnis.nehmen(w)} />
       {#if art === "zeitgenau"}
         <Feld name="Aufnahme auf" wert={ausgang} optionen={SPRACHWAHL} farbe={2} zweizeilig onwahl={(s) => (ausgang = s)} />
         <Feld name="Sprechen auf" wert={sprache} optionen={SPRACHWAHL} farbe={3} zweizeilig onwahl={(s) => (sprache = s)} />

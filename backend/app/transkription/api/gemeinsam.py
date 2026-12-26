@@ -48,7 +48,7 @@ async def inhalt_reichen(kw: Kellerwolke, knoten: Knoten, request: Request) -> R
     return StreamingResponse(kw.lesen(knoten.id), media_type=typ, headers=kopf)
 
 
-AUFTRAGSARTEN = ("transkribieren", "aus_anfrage", "fortsetzen")
+AUFTRAGSARTEN = ("transkribieren", "aus_anfrage", "fortsetzen", "umwandeln")
 
 
 class AuftragKurz(BaseModel):

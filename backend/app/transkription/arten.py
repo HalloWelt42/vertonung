@@ -48,6 +48,7 @@ from .ablage.transkripte import aufnahme_id, begleiter_ablegen
 from .dienste import KeineLeitstelle, Wechsel
 from .einstellungen import SprecherWeg
 from .sprachen import Sprache
+from .tonziel import Tonziel
 from .zusammenfuegen import an_satzenden
 from .mitlesen import takt as mitlesen_takt
 from .. import beschreiben
@@ -56,10 +57,10 @@ from .modell.transkript import (SPRECHER_OHNE, SPRECHER_STIMMEN, Aenderung, Erze
                                Transkript)
 from .sprechererkennung import an_wechseln_teilen, erkennen
 from .teile import Teile
-from appkern.ton import ABSPIELEN, HOEREN, Aufbereiten, Ausgabe, Blenden, Messen, Pause, PausenWahl, Stueck, Tonformat
+from appkern.ton import ABSPIELEN, HOEREN, Aufbereiten, Ausgabe, Messen, Pause, PausenWahl, Tonformat
 from appkern.ton.wav import ausschnitt, dauer as wav_dauer
 
-from .ton import Abschnitt, abschnitte_planen, bereich_einpassen
+from .ton import Abschnitt, abschnitte_planen, aneinander, bereich_einpassen
 
 T = TypeVar("T")
 TAKT_S = 5                       # so oft meldet ein Abschnitt beim Hören seinen geschätzten Fortschritt
@@ -163,6 +164,14 @@ class FortsetzenEingabe(BaseModel):
     aufnahme_id: UUID
     stueck: str = Field(pattern=r"^[0-9a-f]{32}\.[a-z0-9]{1,8}$", description="Datei im Arbeitsordner fortsetzen/")
     marker: list[MarkerNeu] = Field(default_factory=list, description="beim Weiteraufnehmen gesetzt, Zeit ab dem neuen Ton")
+    von: str | None = None
+
+
+class UmwandelnEingabe(BaseModel):
+    """Eine frische Aufnahme in das gewählte Format bringen (HELF-713)."""
+
+    aufnahme_id: UUID
+    ziel: Tonziel
     von: str | None = None
 
 
@@ -347,7 +356,7 @@ def arten(teile: Teile) -> list[Art]:
         mit_sprechern = weg != "ohne"
         if "transkript_id" in k.zwischenstand:          # schon gespeichert, nur der Abschluss fehlte
             return {"transkript_id": k.zwischenstand["transkript_id"], "ergebnis_id": k.zwischenstand["transkript_id"]}
-        await vorher_abwarten(k, e.quelle_id, ("fortsetzen",))      # nie eine Tondatei, die gerade länger wird
+        await vorher_abwarten(k, e.quelle_id, ("fortsetzen", "umwandeln"))      # nie eine Tondatei, die gerade länger wird
         kw = teile.zugang(e.anfrage_id)
         transkripte = teile.transkripte_fuer(e.anfrage_id)
         quelle = await kw.knoten(e.quelle_id)
@@ -469,7 +478,7 @@ def arten(teile: Teile) -> list[Art]:
                       and str(a.eingabe.get("aufnahme_id") or a.eingabe.get("quelle_id")) == str(aufnahme_id)]
             if not vorher:
                 return
-            await k.fortschritt(None, "Wartet, bis die Aufnahme fertig verlängert ist", phase="warten")
+            await k.fortschritt(None, "Wartet auf einen früheren Auftrag an dieser Aufnahme", phase="warten")
             await k.pruefen()
             await asyncio.sleep(2)
 
@@ -497,12 +506,12 @@ def arten(teile: Teile) -> list[Art]:
         raise RuntimeError("nicht erreichbar")
 
     async def fortsetzen(k: Kontext) -> dict:
-        """Den neuen Ton an die Aufnahme hängen: auf dem Tondienst zusammenfügen (Format der Aufnahme, eine Spur), als
+        """Den neuen Ton an die Aufnahme hängen: auf dem Tondienst zusammenfügen (Format und Kanäle der Aufnahme), als
         neue Fassung desselben Knotens speichern (die alte bleibt zurückholbar), Marker dazu; dann den neuen Bereich
         transkribieren lassen, wenn es ein Transkript gibt; sonst bleibt es bei der längeren Tondatei."""
         e: FortsetzenEingabe = k.eingabe
         stueck = teile.arbeit / "fortsetzen" / e.stueck
-        await vorher_abwarten(k, e.aufnahme_id, ("fortsetzen", "transkribieren"))
+        await vorher_abwarten(k, e.aufnahme_id, ("fortsetzen", "transkribieren", "umwandeln"))
         kw = teile.zugang()
         if "ab_s" not in k.zwischenstand:
             if not stueck.is_file():
@@ -520,32 +529,34 @@ def arten(teile: Teile) -> list[Art]:
                 if eig is None or eig.hat_video:
                     raise ValueError("Videos lassen sich nicht fortsetzen, nur Tonaufnahmen")
                 rate = eig.rate or 48000
-                # die alte Dauer genau aus dem Ton (Aufnahmen aus dem Browser nennen oft keine), dort beginnt der neue
-                bisher = await geduldig(k, lambda: teile.ton.blenden(
-                    [roh], Blenden(rate=rate, stuecke=[Stueck(datei=0)], blende_ms=0,
-                                   format=Tonformat(rate=rate, kanaele=1, kodierung="pcm_s16le"), endung=".wav"),
-                    ordner / "bisher.wav", titel=f"{quelle.name}, Dauer"), "Ton messen")
+                # beide Teile in dieselbe Form, dann Byte an Byte: so bleibt Stereo Stereo, und die alte Dauer steht genau fest
+                # (Aufnahmen aus dem Browser nennen oft keine), dort beginnt der neue Ton
+                form = Tonformat(rate=rate, kanaele=2 if eig.kanaele == 2 else 1, kodierung="pcm_s16le")
+                bisher, dazu_wav = ordner / "bisher.wav", ordner / "dazu.wav"
+                await geduldig(k, lambda: teile.ton.wandeln(roh, bisher, form, titel=f"{quelle.name}, bisheriger Ton"), "Umwandeln")
+                await geduldig(k, lambda: teile.ton.wandeln(stueck, dazu_wav, form, titel=f"{quelle.name}, neuer Ton"), "Umwandeln")
                 await k.fortschritt(0.4, "Zusammenfügen", phase="zusammenfuegen")
-                verlustbehaftet = gespraech.kodierer(eig.kodierung, endung) in ("libopus", "libvorbis", "libmp3lame", "aac")
-                format = Tonformat(rate=rate, kanaele=1, kodierung=gespraech.kodierer(eig.kodierung, endung),
-                                   bitrate=f"{max(32, round(eig.bitrate / 1000))}k" if verlustbehaftet and eig.bitrate else None)
+                ab = round(wav_dauer(bisher), 3)
+                ganz = await asyncio.to_thread(aneinander, [bisher, dazu_wav], ordner / "ganz.wav")
+                dauer = round(wav_dauer(ganz), 3)
+                kodierung = gespraech.kodierer(eig.kodierung, endung)
+                verlustbehaftet = kodierung in ("libopus", "libvorbis", "libmp3lame", "aac")
+                bitrate = f"{max(32, round(eig.bitrate / 1000))}k" if verlustbehaftet and eig.bitrate else None
                 ziel = ordner / f"zusammen{endung}"
-                ganz = await geduldig(k, lambda: teile.ton.blenden(
-                    [roh, stueck], Blenden(rate=rate, stuecke=[Stueck(datei=0), Stueck(datei=1)], blende_ms=0, format=format,
-                                           endung=endung), ziel, titel=f"{quelle.name}, fortsetzen"), "Zusammenfügen")
+                await geduldig(k, lambda: teile.ton.wandeln(ganz, ziel, form.model_copy(update={"kodierung": kodierung, "bitrate": bitrate}),
+                                                            titel=f"{quelle.name}, fortsetzen"), "Zusammenfügen")
                 await k.pruefen()
                 await k.fortschritt(0.8, "Speichern", phase="speichern")
                 quelle = await kw.neue_version(quelle.id, ziel, stand=quelle.etag, inhaltstyp=quelle.inhaltstyp)
-                ab = round(bisher.dauer_s, 3)
                 alt = [m for m in quelle.felder.get(orte.FELD_MARKER) or [] if isinstance(m, dict)]
                 dazu = [{"zeit": round(ab + m.zeit, 3), "titel": m.titel} for m in e.marker]
                 try:
-                    await kw.felder_setzen(quelle.id, {orte.FELD_DAUER: round(ganz.dauer_s, 1),
+                    await kw.felder_setzen(quelle.id, {orte.FELD_DAUER: round(dauer, 1),
                                                        orte.FELD_MARKER: sorted([*alt, *dazu], key=lambda m: m["zeit"])})
                 except KellerwolkeFehler:
                     pass
                 teile.abspielen.vergessen(quelle.id)
-                await k.merken(ab_s=ab, dauer_s=round(ganz.dauer_s, 3))
+                await k.merken(ab_s=ab, dauer_s=dauer)
                 await g.protokoll.eintragen("aufnahme.fortgesetzt", f"{quelle.name}: ab {ab:.1f} s weiter aufgenommen",
                                             bezug_art="aufnahme", bezug_name=e.von)
             finally:
@@ -568,6 +579,45 @@ def arten(teile: Teile) -> list[Art]:
             await k.merken(transkribieren=auftrag)
         return {"aufnahme_id": str(e.aufnahme_id), "ab_s": ab, "dauer_s": k.zwischenstand.get("dauer_s"),
                 "transkribieren": k.zwischenstand.get("transkribieren")}
+
+    async def umwandeln(k: Kontext) -> dict:
+        """Die Aufnahme liegt schon sicher in der Kellerwolke; hier kommt sie als neue Fassung im gewählten Format dazu und
+        bekommt die passende Endung. Scheitert es, bleibt die Datei, wie der Browser sie geschrieben hat."""
+        e: UmwandelnEingabe = k.eingabe
+        await vorher_abwarten(k, e.aufnahme_id, ("fortsetzen", "transkribieren", "umwandeln"))
+        kw = teile.zugang()
+        quelle = await kw.knoten(e.aufnahme_id)
+        if "umgewandelt" not in k.zwischenstand:
+            if e.ziel.erfuellt(quelle.name):
+                return {"aufnahme_id": str(quelle.id), "groesse": quelle.groesse}
+            ordner = teile.arbeit / k.auftrag_id
+            ordner.mkdir(parents=True, exist_ok=True)
+            try:
+                await k.fortschritt(0.1, "Aufnahme holen", phase="umwandeln")
+                roh, neu = ordner / f"roh{PurePosixPath(quelle.name).suffix.lower() or '.bin'}", ordner / f"neu{e.ziel.endung}"
+                await kw.herunterladen(quelle.id, roh)
+                eig = (await geduldig(k, lambda: teile.ton.aufbereiten(roh, Aufbereiten(), [], titel=f"{quelle.name}, messen"),
+                                      "Ton messen")).messwerte.eigenschaften
+                await k.fortschritt(0.4, "Umwandeln", phase="umwandeln")
+                await geduldig(k, lambda: teile.ton.wandeln(roh, neu, e.ziel.tonformat(eig), titel=f"{quelle.name}, umwandeln"),
+                               "Umwandeln")
+                await k.pruefen()
+                await k.fortschritt(0.8, "Speichern", phase="speichern")
+                quelle = await kw.neue_version(quelle.id, neu, stand=quelle.etag, inhaltstyp=e.ziel.inhaltstyp)
+                await k.merken(umgewandelt=True)
+            finally:
+                shutil.rmtree(ordner, ignore_errors=True)
+        if not e.ziel.erfuellt(quelle.name):
+            eltern = PurePosixPath(quelle.pfad).parent
+            name, n = e.ziel.name(quelle.name), 1
+            while await kw.finden(str(eltern / name)) is not None:       # nie eine andere Notiz überdecken
+                n += 1
+                name = f"{PurePosixPath(quelle.name).stem} ({n}){e.ziel.endung}"
+            quelle = await kw.umziehen(quelle.id, quelle.parent_id, name)
+        teile.abspielen.vergessen(quelle.id)
+        await teile.notizen.eintragen(quelle, (await kw.ich()).zweig)
+        await g.protokoll.eintragen("aufnahme.umgewandelt", quelle.name, bezug_art="aufnahme", bezug_name=e.von)
+        return {"aufnahme_id": str(quelle.id), "groesse": quelle.groesse}
 
     async def naechster_in_reihe(k: Kontext) -> None:
         """Nach dem Ende eines Auftrags einer Reihe: den nächsten Hördienst einreihen, genau einmal (auch bei Wiederholung
@@ -729,6 +779,10 @@ def arten(teile: Teile) -> list[Art]:
         Art("fortsetzen", "Weiter aufgenommen", fortsetzen, eingabe=FortsetzenEingabe, fortsetzbar=True, nach_neustart="fortsetzen",
             phasen=[Phase(schluessel="warten", titel="Warten", symbol="hourglass-half"),
                     Phase(schluessel="zusammenfuegen", titel="Zusammenfügen", symbol="link"), speichern]),
+        Art("umwandeln", "Aufnahme umwandeln", umwandeln, eingabe=UmwandelnEingabe, fortsetzbar=True, nach_neustart="fortsetzen",
+            beschreiben=beschreiben.umwandeln,
+            phasen=[Phase(schluessel="warten", titel="Warten", symbol="hourglass-half"),
+                    Phase(schluessel="umwandeln", titel="Umwandeln", symbol="file-audio"), speichern]),
         Art("aus_anfrage", "Transkribieren (Kellerwolke)", aus_anfrage, eingabe=AnfrageEingabe, fortsetzbar=True,
             nach_neustart="fortsetzen", phasen=hoeren_phasen),
         Art("sprecher_erkennen", "Sprecher erkennen", sprecher_erkennen, eingabe=SprecherEingabe, fortsetzbar=True,

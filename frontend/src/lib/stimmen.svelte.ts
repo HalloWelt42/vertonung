@@ -28,7 +28,7 @@ export function alsWahl(s: string): StimmWahl {
   return art === "klon" ? { art: "klon", knoten_id: rest } : { art: "katalog", name: rest || null };
 }
 
-export const VORGABE = "Vorgabe des Sprechdienstes";
+const VORGABE = "Vorgabe des Sprechdienstes";       // nur noch in älteren Plänen
 
 export interface Stimmoption { wert: string; titel: string; kurz: string }
 
@@ -36,13 +36,13 @@ export interface Stimmoption { wert: string; titel: string; kurz: string }
 export function stimmOptionen(gewaehlt?: StimmWahl | null): Stimmoption[] {
   const option = (wert: string, name: string, woher: string) => ({ wert, titel: `${name} · ${woher}`, kurz: name });
   const alle: Stimmoption[] = [
-    { wert: "katalog:", titel: VORGABE, kurz: "Vorgabe" },
     ...stimmenListe.fremd.map((s) => option(`klon:${s.id}`, s.name, "fremd")),
     ...stimmenListe.privat.map((s) => option(`klon:${s.id}`, s.name, "privat")),
     ...stimmenListe.katalog.map((s) => option(`katalog:${s.name}`, s.name, "Katalog")),
   ];
   const wert = schluessel(gewaehlt);
   if (!wert || alle.some((o) => o.wert === wert)) return alle;
+  if (wert === "katalog:") return [{ wert, titel: VORGABE, kurz: "Vorgabe" }, ...alle];
   const name = gewaehlt?.art === "katalog" ? gewaehlt.name! : "Klonstimme";
   return [option(wert, name, stimmenListe.geladen ? "nicht da" : "lädt"), ...alle];
 }

@@ -69,27 +69,33 @@ Neu dazu: das Sprechtempo lässt sich schon beim Anlegen einstellen.
 
 ## Notizen
 
-Neu mit HELF-653 und HELF-657. Durchgespielt am Rechner und am Telefon.
+Neu mit HELF-653 und HELF-657, Aufnehmen und Liste getrennt mit HELF-713. Durchgespielt am Rechner und am Telefon.
 
 | Bedienung | Rechner | Telefon |
 |---|---|---|
-| Aufnehmen mit Mitschrift, Marke, Pause, Fertig | rote Taste oben, dann Fußzeile | rote Taste im Kopf, dann Fußzeile |
-| Mikrofon und Ordner der neuen Notiz | Auswahl über der Mitschrift | gleich |
-| Aufnahme verwerfen | Papierkorb 1 Sekunde halten | gleich |
+| Zwischen Aufnehmen und Liste wechseln, auch während der Aufnahme | Umschalter in der Leiste | Umschalter im Kopf; läuft sie, Mehr, Notizen ansehen |
+| Aufnehmen, Fertig | runde Taste, dann Taste unten rechts | runde Taste, beides an derselben Stelle |
+| Marke, Pause | unten rechts | neben der runden Taste |
+| Mitschrift an und aus | oben rechts im Blatt | Mehr |
+| Name der neuen Notiz | Titel im Blatt | Tippen auf den Namen im Kopf |
+| Ordner und Mikrofon | Spalte rechts | über der Uhr; während der Aufnahme Mehr |
+| Format, Qualität, Kanäle, Rauschen, Lautstärke | Spalte rechts | Taste über der runden Taste |
+| Verbrauch, freier Platz, Restzeit | Spalte rechts | unter der Uhr, ausführlich in der Tonqualität |
+| Aufnahme verwerfen | Papierkorb 1 Sekunde halten | Mehr, 1 Sekunde halten |
 | Aufnahme nur auf dem Gerät: hochladen, löschen | oben in der Liste | gleich |
-| Suche in Namen und Text | Leiste oben | Kopf |
+| Suche in Namen und Text | Leiste oben | Lupe im Kopf |
 | Filter Sprache, Sprecher, ohne Text | Mehr | Mehr |
-| Ordner anlegen, umbenennen, löschen, Notiz verschieben | Spalte links, Auswahl an der Notiz | Mehr, Auswahl an der Notiz |
+| Ordner anlegen, umbenennen, löschen, Notiz verschieben | Spalte links, Auswahl an der Notiz | Mehr in der Liste, Mehr an der Notiz |
 | Umbenennen | Klick auf den Namen | Tippen auf den Namen im Kopf |
 | Abspielen, ab einer Zeile, Wellenform mit Marken | Fußzeile, Klick auf die Zeit | gleich |
 | Transkribieren mit Hördienst, Sprache, Sprechern | an der Notiz ohne Text | gleich |
-| Weiter aufnehmen | Taste Weiter | Mikrofon |
-| Vertonen, Stimme wählen und anhören, Tempo | Taste Vertonen mit Pfeil | Lautsprecher |
-| Text kopieren, Datei holen | Tasten an der Notiz | gleich |
-| Löschen: alles, nur Text, nur Aufnahme | Tafel am Papierkorb, 1 Sekunde halten | gleich |
+| Weiter aufnehmen | Taste Weiter | gleich |
+| Vertonen, Stimme wählen und anhören, Tempo; die letzte Wahl bleibt | Taste Vertonen, daneben der Name der Stimme | gleich |
+| Text kopieren, Datei holen | Tasten an der Notiz | Mehr |
+| Löschen: alles, nur Text, nur Aufnahme | Tafel am Papierkorb, 1 Sekunde halten | Mehr, 1 Sekunde halten |
 | Wo die Notiz verwendet wird | unter dem Text | gleich |
 | Hochladen, aus der Kellerwolke, mehrere transkribieren | Mehr, Hochladen auch durch Ziehen | Mehr |
-| Bearbeiten: Text, Sprecher, Fassungen, Versionen, KI-Korrektur, Auswertung, Export | Stift | Stift |
+| Bearbeiten: Text, Sprecher, Fassungen, Versionen, KI-Korrektur, Auswertung, Export | Stift | Mehr, Text bearbeiten |
 | Sprecherprofile, Wörterbuch | Mehr | Mehr |
 
 Verweise auf Seiten der früheren Transkription (`/transkripte/<kennung>`, `/aufnahmen/<kennung>`) führen in die Notizen.

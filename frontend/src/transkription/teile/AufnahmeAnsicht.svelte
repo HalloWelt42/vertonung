@@ -51,8 +51,7 @@
     await weiterAufnehmen({ aufnahmeId: a.id, name: a.name.replace(/\.[^.]+$/, ""), ab_s: a.dauer_s,
                             transkript: a.transkripte.length > 0 });
     if (!aufnahme.laeuft) { fehler = aufnahme.fehler; return; }
-    notizen.zeigtAufnahme = true;              // weiter geht es im Aufnahmeblatt der Notizen
-    gehe(wege.notiz(id));
+    gehe(wege.AUFNEHMEN);
   }
 
   async function laden() {
