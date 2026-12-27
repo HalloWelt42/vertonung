@@ -61,7 +61,7 @@ async def gutachten(ls: Leitstelle, modell: str, paare: list[tuple[int, str, str
 
 async def messen(plan: Plan, ls: Leitstelle, modell: str, tempo: float, einst: AppEinstellungen) -> dict:
     je_s = {r.kennung: tempo * r.tempo for r in plan.rollen}
-    budget = budgets(plan, je_s, einst.komfort, einst.hoechstens)
+    budget = budgets(plan, je_s, einst.komfort)
     z = Zaehler(ls)
     texte: dict[int, str] = {}
     beginn = time.monotonic()

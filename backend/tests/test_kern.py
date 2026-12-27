@@ -151,12 +151,25 @@ def test_zeitlage():
          Fenster(6.0, 7.0, 2.3),       # 2,3 s bis 8,0 (minus Abstand): gestaucht
          Fenster(8.0, 9.0, 4.0),       # bis 10,0 höchstens 1,5: läuft hinüber
          Fenster(10.0, 11.0, 0.8)]     # muss warten: geschoben
-    l = legen(f, quelle_ende=12.0)
+    l = legen(f, quelle_ende=12.0, spaeter=0.0)
     assert [x.weg for x in l] == ["frei", "luecke", "gestaucht", "gestaucht", "geschoben"]
     assert l[2].stauchung == pytest.approx(2.3 / 1.95, abs=1e-3) and l[3].stauchung == 1.5
     assert l[4].beginn == pytest.approx(8.0 + 4.0 / 1.5, abs=1e-3) and l[4].versatz_s > 0.6
     for a, b, fa in zip(l, l[1:], f):           # nie überlappend
         assert a.beginn + fa.dauer_s / a.stauchung <= b.beginn + 1e-6
+
+
+def test_lieber_etwas_spaeter_beginnen_als_stauchen():
+    # der zweite ist 0,5 s zu lang; der dritte hat Luft und beginnt später, statt dass der zweite schneller spricht
+    luftig = [Fenster(0.0, 2.0, 1.5), Fenster(2.0, 4.0, 2.5), Fenster(4.0, 7.0, 2.0)]
+    lagen = legen(luftig, quelle_ende=8.0)
+    assert [x.stauchung for x in lagen] == [1.0, 1.0, 1.0]
+    assert lagen[2].beginn == pytest.approx(4.5) and lagen[2].weg == "geschoben"
+    # braucht der dritte selbst seinen ganzen Platz, bleibt er an seiner Zeit, und gestaucht wird doch
+    eng = [*luftig[:2], Fenster(4.0, 7.0, 4.0)]
+    lagen = legen(eng, quelle_ende=8.0)
+    assert lagen[2].beginn == pytest.approx(4.0, abs=0.01) and lagen[1].stauchung == pytest.approx(2.5 / 1.95, abs=0.001)
+    assert legen(luftig, quelle_ende=8.0, spaeter=0.0)[1].stauchung > 1.2       # abgeschaltet: wie früher
 
 
 def test_angaben_der_alten_stimmenausgabe_werden_umgestellt():

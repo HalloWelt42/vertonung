@@ -1,7 +1,8 @@
 """Vertonung als Dienst für andere Apps (vor allem TubeVault über ihren Nachvertoner): eine Aufnahme kommt mit Sprachen,
 Stimme und auf Wunsch schon mit Segmenten; sie liegt danach in der Kellerwolke unter `Dienst/<App>` im Zweig der
 Vertonung, Segmente als Transkript daneben. Ein Auftrag erledigt den Rest: fehlt der Text, lässt er die
-Aufnahme transkribieren und wartet darauf; dann Plan zeitgenau (mit Übersetzung, wenn die Sprachen
+Aufnahme transkribieren und wartet darauf; fehlen die Sprecher, lässt er sie erkennen, damit Abschnitte an
+Sprecherwechseln enden (Einstellung "An Sprecherwechseln schneiden"); dann Plan zeitgenau (mit Übersetzung, wenn die Sprachen
 abweichen), sprechen, Ergebnis neben die Aufnahme. `texte` bietet dem Sender an, was dabei an Text entsteht: das
 Transkript der Quelle, sobald es da ist (wenn die Vertonung es transkribieren ließ), und nach dem Ende den Text der
 neuen Tonspur an seinen Zeiten."""
@@ -21,10 +22,11 @@ from appkern.auftraege import Auftrag, AuftragAbgebrochen, Kontext
 from . import originalstimmen, planen
 from .ablage import orte
 from .dienstablage import Ablage
+from .fassung import FASSUNG
 from .geduld import Geduld
 from .modell.plan import Klonmodus, Quelle, StimmWahl, Ziel
 from .teile import Teile
-from .transkription.arten import TranskribierenEingabe
+from .transkription.arten import SprecherEingabe, TranskribierenEingabe
 from .werk.zeitlage import spannen
 
 TEXTROLLEN = ("transkript", "untertitel", "untertitel_vtt")
@@ -66,7 +68,7 @@ def transkript_aus_segmenten(name: str, haupt_id: UUID, pfad: str, segmente: lis
          "sprecher": [{"kennung": kennung[n], "name": n} for n in namen],
          "segmente": [{"start": s.start, "ende": max(s.ende, s.start), "sprecher": kennung[s.sprecher or "Sprecher"], "text": s.text}
                       for s in segmente if s.text.strip()],
-         "erzeugt_mit": {"dienst": app}, "aenderung": {"was": f"von {app} mitgegeben", "app": app}}
+         "erzeugt_mit": {"dienst": app, "app": FASSUNG}, "aenderung": {"was": f"von {app} mitgegeben", "app": app}}
     return json.dumps(t, ensure_ascii=False, indent=1).encode("utf-8")
 
 
@@ -80,7 +82,15 @@ async def transkribieren_lassen(teile: Teile, k: Kontext, eingabe: Transkribiere
         neu = await auftraege.einreihen("transkribieren", eingabe, titel=name)
         await k.merken(transkription=neu.id)
         await teile.dienstablage.transkription_merken(k.auftrag_id, neu.id)
-    kennung = k.zwischenstand["transkription"]
+    a = await _abwarten(teile, k, k.zwischenstand["transkription"], takt_s)
+    if a.zustand != "fertig":
+        await k.merken(transkription=None)       # Wiederholen beginnt das Transkribieren neu
+        raise TranskriptionGescheitert(f"Transkribieren: {a.fehler or a.zustand}")
+
+
+async def _abwarten(teile: Teile, k: Kontext, kennung: str, takt_s: float) -> Auftrag:
+    """Bis der andere Auftrag endet; wird der wartende abgebrochen, endet auch er."""
+    auftraege = teile.geruest.auftraege
     while (a := await auftraege.holen(kennung)).zustand in ("wartet", "laeuft"):
         try:
             await k.pruefen()
@@ -89,9 +99,27 @@ async def transkribieren_lassen(teile: Teile, k: Kontext, eingabe: Transkribiere
             raise
         await k.fortschritt(None, a.schritt or "wartet", phase="transkribieren")
         await asyncio.sleep(takt_s)
+    return a
+
+
+def ohne_sprecher(transkript: dict) -> bool:
+    """Weiß das Transkript nicht, wer wann spricht? (Mitgeschickte Texte nennen oft niemanden.)"""
+    return len({s.get("sprecher") for s in transkript.get("segmente") or []}) < 2
+
+
+async def sprecher_erkennen_lassen(teile: Teile, k: Kontext, transkript_id: UUID, name: str, von: str | None,
+                                   takt_s: float = WARTEN_S) -> None:
+    """Die Sprecher im mitgeschickten Text als eigenen Auftrag erkennen und auf ihn warten (einmal je Auftrag). Scheitert
+    er, geht die Vertonung mit den Abschnitten weiter, wie sie kamen; das steht im Protokoll."""
+    geruest = teile.geruest
+    if not k.zwischenstand.get("sprecher"):
+        neu = await geruest.auftraege.einreihen("sprecher_erkennen", SprecherEingabe(transkript_id=transkript_id, weg="trennung", von=von),
+                                                titel=name)
+        await k.merken(sprecher=neu.id)
+    a = await _abwarten(teile, k, k.zwischenstand["sprecher"], takt_s)
     if a.zustand != "fertig":
-        await k.merken(transkription=None)       # Wiederholen beginnt das Transkribieren neu
-        raise TranskriptionGescheitert(f"Transkribieren: {a.fehler or a.zustand}")
+        await geruest.protokoll.eintragen("dienst.ohne_sprecher", f"{name}: {a.fehler or a.zustand}", stufe="warnung",
+                                          bezug_art="auftrag", bezug_name=name)
 
 
 async def dienst_ausfuehren(teile: Teile, k: Kontext) -> dict:
@@ -105,10 +133,11 @@ async def dienst_ausfuehren(teile: Teile, k: Kontext) -> dict:
     await k.fortschritt(0.0, "Text suchen", phase="vorbereiten")
     haupt = await kw.knoten(e.haupt_id)
     text = next((b for b in await kw.begleiter(haupt.id) if b.rolle in TEXTROLLEN), None)
+    schneiden = teile.einstellungen.sprecher_schneiden
     if text is None:
         eingabe = TranskribierenEingabe(quelle_id=haupt.id, name=e.name, sprache=e.ausgangssprache or "auto", von=e.von,
-                                        # Originalstimmen brauchen Sprecher und Wortzeiten
-                                        sprecher="trennung" if e.stimmen == "original" else None)
+                                        # Originalstimmen brauchen Sprecher und Wortzeiten, der Schnitt die Sprecher
+                                        sprecher="trennung" if e.stimmen == "original" or schneiden else None)
         await transkribieren_lassen(teile, k, eingabe, e.name)
         text = next((b for b in await kw.begleiter(haupt.id) if b.rolle in TEXTROLLEN), None)
         if text is None:
@@ -122,6 +151,9 @@ async def dienst_ausfuehren(teile: Teile, k: Kontext) -> dict:
             segmente = planen.segmente_aus_untertiteln(inhalt)
         else:
             transkript = json.loads(inhalt)
+            if schneiden and not k.zwischenstand.get("transkription") and ohne_sprecher(transkript):
+                await sprecher_erkennen_lassen(teile, k, text.id, e.name, e.von)
+                transkript = json.loads((await kw.lesen_ganz(text.id)).decode("utf-8", "replace"))
             segmente = planen.segmente_aus_transkript(transkript)
             if ausgang is None and transkript.get("sprache") not in (None, "", "auto"):
                 ausgang = transkript["sprache"]

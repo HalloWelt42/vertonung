@@ -116,7 +116,7 @@ async def plan_ausfuehren(teile: Teile, k: Kontext, plan_id: UUID, anfrage_id: U
 
             je_s = {r.kennung: await teile.tempo.zeichen_je_s(await teile.tempo_schluessel(r, plan.sprache), plan.sprache) * r.tempo
                     for r in plan.rollen}
-            neu = await plan_uebersetzen(plan, GeduldigeLeitstelle(ls, geduld), zeichen_je_s=je_s, komfort=einst.komfort, hoechstens=einst.hoechstens,
+            neu = await plan_uebersetzen(plan, GeduldigeLeitstelle(ls, geduld), zeichen_je_s=je_s, komfort=einst.komfort,
                                          fortschritt=uebersetzt, pruefen=k.pruefen, merken=merken,
                                          modell=einst.uebersetzen_modell)
             await k.merken(uebersetzt=sorted(set(k.zwischenstand.get("uebersetzt", [])) | set(neu)))
@@ -133,16 +133,17 @@ async def plan_ausfuehren(teile: Teile, k: Kontext, plan_id: UUID, anfrage_id: U
 
             g, gelegt = await teile.werk(geduld, await teile.sprechplaetze()).ausfuehren(p, stimme=teile.gewaehlt, speicher=teile.speicher(plan_id), ziel=ziel,
                                                       format=format, fortschritt=fortschritt, pruefen=k.pruefen,
-                                                      komfort=einst.komfort, hoechstens=einst.hoechstens)
+                                                      komfort=einst.komfort, hoechstens=einst.hoechstens,
+                                                      spaeter=einst.spaeter_hoechstens)
             schluessel = {r.kennung: await teile.tempo_schluessel(r, p.sprache) for r in p.rollen}
             await teile.tempo.messen(frisch_gesprochen(p, g, schluessel))
             return g, gelegt
 
         gelaufen, gelegt = await sprechen(plan, 0.22, 0.86)
-        # Übersetztes, das trotz stärkstem Stauchen nicht in seine Zeit passt: einmal knapper fassen, neu sprechen
-        lang = zu_lang(gelaufen, set(k.zwischenstand.get("uebersetzt", [])), einst.hoechstens) if ls else []
+        # Übersetztes, das hörbar gestaucht werden müsste: einmal knapper fassen, neu sprechen
+        lang = zu_lang(gelaufen, set(k.zwischenstand.get("uebersetzt", [])), einst.komfort) if ls else []
         if lang:
-            await k.fortschritt(0.86, f"Knapper fassen: {len(lang)} Abschnitte passen nicht in ihre Zeit", phase="sprechen")
+            await k.fortschritt(0.86, f"Knapper fassen: {len(lang)} Abschnitte sind zu lang für ihre Zeit", phase="sprechen")
             knapper = await knapper_fassen(GeduldigeLeitstelle(ls, geduld), lang, gelaufen.ausgangssprache or "en", gelaufen.sprache,
                                            titel=f"Vertonung: {gelaufen.name} knapper fassen",
                                            modell=einst.uebersetzen_modell)

@@ -17,6 +17,7 @@ ARTEN: dict[str, str] = {"vorlesen": "Vorlesen", "dialog": "Dialog", "zeitgenau"
 Zielformat = Literal["mp3", "wav", "flac", "ogg", "wie_quelle", "m4a"]   # m4a: zeitgenau, AAC wie die Quelle
 Stand = Literal["offen", "gesprochen", "veraltet", "geaendert"]   # veraltet: unverändert, aber mit älterer Sprachausgabe
 Klonmodus = Literal["auto", "icl", "abdruck"]   # wie eine Klonstimme spricht (siehe sprechen.mit_modus)
+SPAETER_HINWEIS_S = 1.0      # erst ab hier fällt es auf, dass ein Abschnitt später beginnt (auch in der Oberfläche: plan.svelte.ts)
 Weg = Literal["frei", "luecke", "gestaucht", "geschoben"]
 # Neue Sprachweitergabe, vollständige Ausgabe und echtes Tempo: frühere Ergebnisse bleiben, werden aber neu erzeugt.
 SYNTHESEFASSUNG = "2"
@@ -77,7 +78,7 @@ class Bericht(BaseModel):
     @property
     def mit_hinweis(self) -> bool:
         """Für den Filter "Mit Hinweis": gestaucht, geschoben, mit Ersatzstimme gesprochen oder auffällig gehört."""
-        return (self.stauchung > 1.0001 or self.versatz_s > 0.01 or self.ersatz
+        return (self.stauchung > 1.0001 or self.versatz_s > SPAETER_HINWEIS_S or self.ersatz
                 or (self.aussprache or 0.0) > AUSSPRACHE_HINWEIS)
 
 

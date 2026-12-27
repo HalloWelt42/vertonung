@@ -9,10 +9,12 @@ import pytest
 from appkern.auftraege import AuftragAbgebrochen
 
 from app.arten import DIENST_HOECHSTENS, GLEICHZEITIG
-from app.dienst import TranskriptionGescheitert, transkribieren_lassen
+from app.dienst import (DienstSegment, TranskriptionGescheitert, ohne_sprecher, sprecher_erkennen_lassen,
+                        transkribieren_lassen, transkript_aus_segmenten)
 from app.main import app_bauen
 from app.transkription.ablage.transkripte import Transkripte
 from app.transkription.arten import TranskribierenEingabe
+from app.transkription.modell.transkript import Transkript
 
 
 class Auftraege:
@@ -92,6 +94,39 @@ async def test_abbrechen_beendet_auch_das_transkribieren():
     with pytest.raises(AuftragAbgebrochen):
         await transkribieren_lassen(teile(a), Lauf(abbruch=True), eingabe(), "Folge 12", takt_s=0)
     assert a.abgebrochen == ["t1"]
+
+
+def mit_protokoll(auftraege: Auftraege):
+    t, t.eintraege = teile(auftraege), []
+
+    async def eintragen(ereignis, text, **_):
+        t.eintraege.append((ereignis, text))
+    t.geruest.protokoll = SimpleNamespace(eintragen=eintragen)
+    return t
+
+
+async def test_sprecher_im_mitgeschickten_text_erkennen():
+    a, k = Auftraege("laeuft", "fertig", "fertig"), Lauf()
+    t, transkript = mit_protokoll(a), uuid4()
+    await sprecher_erkennen_lassen(t, k, transkript, "Folge 12", None, takt_s=0)
+    await sprecher_erkennen_lassen(t, k, transkript, "Folge 12", None, takt_s=0)      # nach einem Neustart nicht noch einmal
+    assert [(art, e.transkript_id, e.weg) for art, e, _ in a.eingereiht] == [("sprecher_erkennen", transkript, "trennung")]
+    assert t.eintraege == [] and t.gemerkt == []                         # der Sender bekommt sein eigenes Transkript nicht zurück
+
+
+async def test_ohne_sprechererkennung_geht_die_vertonung_weiter():
+    a = Auftraege("fehler")
+    t = mit_protokoll(a)
+    await sprecher_erkennen_lassen(t, Lauf(), uuid4(), "Folge 12", None, takt_s=0)
+    assert t.eintraege == [("dienst.ohne_sprecher", "Folge 12: Hördienst nicht erreichbar")]
+
+
+def test_mitgeschickter_text_kennt_seine_sprecher_oder_nicht():
+    def roh(*sprecher):
+        return transkript_aus_segmenten("F", uuid4(), "/F.m4a", [DienstSegment(start=i, ende=i + 1, text="Ja.", sprecher=s)
+                                                                 for i, s in enumerate(sprecher)], "en", "TubeVault")
+    ohne, mit = (Transkript.model_validate_json(roh(*x)).model_dump(mode="json") for x in ((None, None), ("Anna", "Ben")))
+    assert ohne_sprecher(ohne) and not ohne_sprecher(mit)
 
 
 def test_wartende_dienstauftraege_belegen_nie_alle_plaetze(tmp_path: Path):

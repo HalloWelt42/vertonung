@@ -1,11 +1,11 @@
 """Übersetzen für die Vertonung (Regeln des Nutzers): vollständig und sinngetreu, nichts weglassen, nichts hinzufügen,
 natürliche gesprochene Sprache. Jeder Abschnitt hat ein Zeichenbudget aus seinem Zeitfenster und dem gemessenen
-Sprechtempo seiner Stimme: ein Ziel (passt mit unauffälligem Stauchen) und eine Grenze (passt mit dem stärksten
-Stauchen). Knapper formulieren ist erlaubt, kürzen des Inhalts nie. Übersetzt wird in Fenstern mit den vorigen
+Sprechtempo seiner Stimme: ein Ziel (passt ohne Stauchen, die Pause bis zum nächsten Abschnitt zählt mit) und eine
+Grenze (passt mit unauffälligem Stauchen). Knapper formulieren ist erlaubt, kürzen des Inhalts nie. Übersetzt wird in Fenstern mit den vorigen
 Abschnitten als Zusammenhang, über die Leitstelle mit dem Modell aus der Einstellung "Modell zum Übersetzen" (die
 Leitstelle wählt nie selbst). Jede Antwort wird geprüft; fehlt ein Abschnitt, wird er gezielt noch einmal angefragt,
-ist einer über der Grenze, wird er knapper erbeten (das geht auch nach dem Sprechen, wenn ein Abschnitt trotz Stauchen
-nicht in seine Zeit passt)."""
+ist einer über der Grenze, wird er knapper erbeten (auch noch nach dem Sprechen). Erst was dann noch zu lang ist, wird
+stärker gestaucht."""
 
 from __future__ import annotations
 
@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from appkern.leitstelle import Leitstelle, Nachricht
 
 from .modell.plan import Plan, uebersetzungssumme
+from .saetze import saetze
 
 FENSTER = 12
 ZUSAMMENHANG = 4
@@ -40,8 +41,8 @@ class UebersetzungFehlt(Exception):
 
 @dataclass(frozen=True)
 class Budget:
-    ziel: int              # so viele Zeichen passen mit unauffälligem Stauchen
-    grenze: int            # mehr passt auch mit dem stärksten Stauchen nicht
+    ziel: int              # so viele Zeichen passen bei normalem Tempo, ohne Stauchen
+    grenze: int            # so viele passen mit unauffälligem Stauchen
 
 
 @dataclass(frozen=True)
@@ -79,7 +80,7 @@ def zeitfenster(plan: Plan) -> dict[int, float]:
     return aus
 
 
-def budgets(plan: Plan, zeichen_je_s: dict[str, float], komfort: float, hoechstens: float) -> dict[int, Budget]:
+def budgets(plan: Plan, zeichen_je_s: dict[str, float], komfort: float) -> dict[int, Budget]:
     """Zeichenbudget je Abschnitt: Zeitfenster mal Sprechtempo seiner Rolle (je Rolle schon mit ihrem Tempo)."""
     aus: dict[int, Budget] = {}
     fenster = zeitfenster(plan)
@@ -88,7 +89,7 @@ def budgets(plan: Plan, zeichen_je_s: dict[str, float], komfort: float, hoechste
         if sekunden is None:
             continue
         je_s = zeichen_je_s[x.rolle]
-        aus[x.nr] = Budget(ziel=max(10, int(sekunden * je_s * komfort)), grenze=max(12, int(sekunden * je_s * hoechstens)))
+        aus[x.nr] = Budget(ziel=max(10, int(sekunden * je_s)), grenze=max(12, int(sekunden * je_s * komfort)))
     return aus
 
 
@@ -102,7 +103,7 @@ def anweisung(von: str, nach: str) -> str:
             f"nennt, wie viele Zeichen in seine Zeit passen: mehr als grenze_zeichen passt nicht, ziel_zeichen ist nur "
             f"ein Richtwert. Liegt die vollständige Übersetzung zwischen Ziel und Grenze, ist das richtig. Nur wenn sie "
             f"über der Grenze läge, formulierst du knapper (kürzere Wörter, keine Füllwörter, Nebensätze straffen), nie "
-            f"durch Weglassen von Inhalt. "
+            f"durch Weglassen von Inhalt. Auch Sätze in einer dritten Sprache übersetzt du ins {z}e. "
             f"Die Abschnitte gehören zusammen: Bezüge, Anreden und "
             f"Begriffe bleiben über die Abschnitte gleich. Antworte nur mit JSON: je Abschnitt seine Nummer und den "
             f"übersetzten Text.")
@@ -120,6 +121,20 @@ def anfrage_text(stuecke: list[Stueck], davor: list[tuple[str, str]]) -> str:
         teile.append(json.dumps({"nr": s.nr, "ziel_zeichen": b.ziel if b else None, "grenze_zeichen": b.grenze if b else None,
                                  "text": s.original}, ensure_ascii=False))
     return "\n".join(teile)
+
+
+def stehen_geblieben(original: str, text: str) -> list[str]:
+    """Sätze ab zwei Wörtern, die wörtlich aus dem Original in der Übersetzung stehen (oft eine dritte Sprache)."""
+    vorher = {s.text for s in saetze(glaetten(original))}
+    return [s.text for s in saetze(text) if s.text in vorher and len(s.text.split()) > 1]
+
+
+def fremdes_anweisung(nach: str) -> str:
+    z = SPRACHEN.get(nach, nach)
+    return (f"In diesen {z}en Texten für eine Vertonung sind Sätze in einer anderen Sprache stehen geblieben (fremd). "
+            f"Übersetze genau diese Sätze ins {z}e. Wiederholt so ein Satz nur, was direkt davor schon auf {z} steht, lass "
+            f"ihn weg. Reine Eigennamen und Titel bleiben. Alles andere bleibt Wort für Wort. Antworte nur mit JSON: je "
+            f"Abschnitt seine Nummer und den ganzen neuen Text.")
 
 
 def knapper_anweisung(von: str, nach: str) -> str:
@@ -188,6 +203,10 @@ async def fenster_uebersetzen(ls: Leitstelle, stuecke: list[Stueck], davor: list
             del offen[nr]
     if offen:
         raise UebersetzungFehlt(f"Abschnitte {', '.join(str(n) for n in sorted(offen))} blieben unübersetzt")
+    fremd = {s.nr: rest for s in stuecke if (rest := stehen_geblieben(s.original, fertig[s.nr]))}
+    if fremd:
+        frage = "\n".join(json.dumps({"nr": nr, "fremd": rest, "text": fertig[nr]}, ensure_ascii=False) for nr, rest in fremd.items())
+        fertig |= await _antworten(ls, fremdes_anweisung(nach), frage, titel, set(fremd), modell)
     zu_lang = [Fassung(s.nr, s.original, fertig[s.nr], s.budget.grenze) for s in stuecke
                if s.budget and len(fertig[s.nr]) > s.budget.grenze * SPIELRAUM]
     if zu_lang:
@@ -195,8 +214,8 @@ async def fenster_uebersetzen(ls: Leitstelle, stuecke: list[Stueck], davor: list
     return fertig
 
 
-def zu_lang(plan: Plan, nummern: set[int], hoechstens: float) -> list[Fassung]:
-    """Übersetzte Abschnitte, die gesprochen trotz stärkstem Stauchen nicht in ihre Zeit passen; die Grenze rechnet mit
+def zu_lang(plan: Plan, nummern: set[int], komfort: float) -> list[Fassung]:
+    """Übersetzte Abschnitte, die gesprochen nur mit hörbarem Stauchen in ihre Zeit passen; die Grenze rechnet mit
     dem Tempo, in dem genau dieser Abschnitt gesprochen wurde (etwas Luft für Schwankungen beim nächsten Sprechen)."""
     fenster = zeitfenster(plan)
     aus: list[Fassung] = []
@@ -204,13 +223,15 @@ def zu_lang(plan: Plan, nummern: set[int], hoechstens: float) -> list[Fassung]:
         sekunden = fenster.get(a.nr)
         if a.nr not in nummern or not a.original or not a.dauer_s or not sekunden:
             continue
+        if a.bericht and a.bericht.stauchung <= komfort * SPIELRAUM:
+            continue                                # passt schon, etwa weil der nächste Abschnitt später beginnt
         noetig = a.dauer_s / sekunden
-        if noetig > hoechstens * SPIELRAUM:
-            aus.append(Fassung(a.nr, a.original, a.text, max(12, int(len(a.text) * hoechstens / noetig * 0.95))))
+        if noetig > komfort * SPIELRAUM:
+            aus.append(Fassung(a.nr, a.original, a.text, max(12, int(len(a.text) * komfort / noetig * 0.95))))
     return aus
 
 
-async def plan_uebersetzen(plan: Plan, ls: Leitstelle, *, zeichen_je_s: dict[str, float], komfort: float, hoechstens: float,
+async def plan_uebersetzen(plan: Plan, ls: Leitstelle, *, zeichen_je_s: dict[str, float], komfort: float,
                            fortschritt: Callable[[float, str], Awaitable[None]], pruefen: Callable[[], Awaitable[None]],
                            merken: Callable[[Plan], Awaitable[None]], modell: str) -> list[int]:
     """Übersetzt alle Abschnitte, deren Original sich seit der letzten Übersetzung geändert hat; nach jedem Fenster wird
@@ -219,7 +240,7 @@ async def plan_uebersetzen(plan: Plan, ls: Leitstelle, *, zeichen_je_s: dict[str
     offen = plan.zu_uebersetzen()
     if not offen:
         return []
-    budget = budgets(plan, zeichen_je_s, komfort, hoechstens)
+    budget = budgets(plan, zeichen_je_s, komfort)
     nach_nr = {a.nr: a for a in plan.abschnitte}
     for i in range(0, len(offen), FENSTER):
         await pruefen()

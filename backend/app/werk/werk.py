@@ -122,7 +122,7 @@ class Werk:
 
     async def ausfuehren(self, plan: Plan, *, stimme: Callable[[StimmWahl], Awaitable[Gewaehlt]], speicher: Path,
                          ziel: Path, format: Tonformat, fortschritt: Fortschritt, pruefen: Pruefen,
-                         komfort: float, hoechstens: float) -> tuple[Plan, Gelegt]:
+                         komfort: float, hoechstens: float, spaeter: float) -> tuple[Plan, Gelegt]:
         """Führt `plan` aus und schreibt das Ergebnis nach `ziel`; der zurückgegebene Plan trägt Prüfsummen, Dauern und
         Berichte, dazu kommt, was das Legen gemessen hat (Dauer, Wellenform). `speicher` ist der Zwischenspeicher dieses
         Plans (je Abschnitt eine Datei)."""
@@ -139,7 +139,7 @@ class Werk:
         for a in plan.abschnitte:
             a.dauer_s = round(wav.dauer(dateien[a.nr]), 3)
         await fortschritt(1.0, "Fügen")
-        auftrag = Legen(rate=RATE, lagen=self._lagen(plan, komfort, hoechstens), rand_ms=RAND_MS,
+        auftrag = Legen(rate=RATE, lagen=self._lagen(plan, komfort, hoechstens, spaeter), rand_ms=RAND_MS,
                         mindestens_s=(plan.quelle_dauer_s or 0.0) if plan.art == "zeitgenau" else 0.0,
                         spitze=GRENZE_PEGEL, format=format, endung=ziel.suffix.lower() or ".wav", wellenform=WELLENFORM)
         gelegt = await self.ton.legen([dateien[a.nr] for a in plan.abschnitte], auftrag, ziel, titel=f"{plan.name}, fügen")
@@ -199,7 +199,7 @@ class Werk:
                 t.cancel()
             await asyncio.gather(*sprecher, return_exceptions=True)
 
-    def _lagen(self, plan: Plan, komfort: float, hoechstens: float) -> list[Lage]:
+    def _lagen(self, plan: Plan, komfort: float, hoechstens: float, spaeter: float) -> list[Lage]:
         """Wohin jeder Abschnitt kommt (Nummer der Datei wie die Abschnitte). Vorlesen und Dialog: hintereinander, nach
         jedem seine Pause; zeitgenau nach der Zeitlage, die auch in den Bericht geht."""
         if plan.art != "zeitgenau":
@@ -211,7 +211,7 @@ class Werk:
         fenster = [Fenster(a.start or 0.0, a.ende or 0.0, a.dauer_s or 0.0) for a in plan.abschnitte]
         lagen = []
         for i, (a, lage) in enumerate(zip(plan.abschnitte, legen(fenster, quelle_ende=plan.quelle_dauer_s, komfort=komfort,
-                                                                hoechstens=hoechstens))):
+                                                                hoechstens=hoechstens, spaeter=spaeter))):
             lagen.append(Lage(datei=i, beginn_s=lage.beginn, stauchung=lage.stauchung if lage.stauchung > 1.0001 else 1.0))
             a.bericht = (a.bericht or Bericht()).model_copy(update={"weg": lage.weg, "stauchung": lage.stauchung,
                                                                     "versatz_s": lage.versatz_s})

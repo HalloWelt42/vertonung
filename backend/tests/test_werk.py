@@ -51,7 +51,7 @@ async def ausfuehren(werk, plan, tmp_path, name="ergebnis", quelle=None):
     format, endung = ziel_format(plan.art, plan.ziel.format, "128k", quelle)
     ziel = tmp_path / f"{name}{endung}"
     neu, gelegt = await werk.ausfuehren(plan, stimme=_stimme, speicher=tmp_path / "speicher", ziel=ziel, format=format,
-                                        fortschritt=_nichts, pruefen=_nichts, komfort=1.15, hoechstens=1.5)
+                                        fortschritt=_nichts, pruefen=_nichts, komfort=1.15, hoechstens=1.5, spaeter=0.8)
     assert gelegt.wellenform and gelegt.datei.dauer_s > 0
     return neu, ziel
 
@@ -228,7 +228,7 @@ async def test_sprechplaetze_teilen_sich_eine_schlange(tmp_path):
     werk = Werk(TonHier(), schnell, ersatzstimme=lambda: "aiden", plaetze=[schnell, langsam])
     neu, gelegt = await werk.ausfuehren(plan, stimme=_stimme, speicher=tmp_path / "speicher", ziel=tmp_path / "e.wav",
                                         format=ziel_format("vorlesen", "wav", "128k", None)[0], fortschritt=fortschritt,
-                                        pruefen=_nichts, komfort=1.15, hoechstens=1.5)
+                                        pruefen=_nichts, komfort=1.15, hoechstens=1.5, spaeter=0.8)
     alle = [t for _, t in schnell.aufrufe + langsam.aufrufe]
     assert sorted(alle) == sorted(a.text for a in plan.abschnitte)
     assert len(schnell.aufrufe) > len(langsam.aufrufe) >= 1

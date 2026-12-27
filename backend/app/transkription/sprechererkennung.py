@@ -13,15 +13,19 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from itertools import pairwise
 
 import numpy as np
 
+from ..saetze import saetze
 from .dienste import Wechsel
 from .modell.sprecherprofil import Profile
 from .modell.transkript import Segment, Sprecher
 
 KLEIN_SEGMENTE = 3
 KLEIN_SEKUNDEN = 8.0
+FANG_S = 1.0                   # so weit darf ein geschätztes Satzende auf einen Sprecherwechsel rücken
+SCHNELLSTENS = 25.0             # Zeichen je Sekunde: schneller spricht niemand, so kurz wird kein Satz durch das Rücken
 
 
 @dataclass(frozen=True)
@@ -50,15 +54,70 @@ def nach_trennung(segmente: list[Segment], wechsel: list[Wechsel]) -> list[str |
     return aus
 
 
+def _satzgrenzen(laengen: list[int], rede: list[Wechsel]) -> list[float]:
+    """Wo die Sätze eines Segments ohne Wortzeiten vermutlich enden: nach ihrer Zeichenzahl auf die Sprechzeit verteilt
+    (Pausen zählen nicht) und, wenn einer in der Nähe liegt, auf den Sprecherwechsel gerückt."""
+    wechselzeiten = [b.start for a, b in pairwise(rede) if a.sprecher != b.sprecher]
+    gesamt, sprechzeit = sum(laengen), sum(w.ende - w.start for w in rede)
+    grenzen: list[float] = []
+    bisher = 0
+    for laenge in laengen[:-1]:
+        bisher += laenge
+        rest = sprechzeit * bisher / gesamt
+        zeit = rede[-1].ende
+        for w in rede:
+            if rest <= w.ende - w.start:
+                zeit = w.start + rest
+                break
+            rest -= w.ende - w.start
+        nah = min(wechselzeiten, key=lambda t: abs(t - zeit), default=zeit)
+        fruehestens = (grenzen[-1] if grenzen else rede[0].start) + laenge / SCHNELLSTENS
+        if abs(nah - zeit) <= FANG_S and nah >= fruehestens:
+            zeit = nah
+        grenzen.append(max(zeit, grenzen[-1] if grenzen else zeit))
+    return grenzen
+
+
+def _an_satzenden_teilen(seg: Segment, wechsel: list[Wechsel], ende: float) -> list[Segment]:
+    """Ein Segment ohne Wortzeiten dort teilen, wo zwischen zwei Sätzen der Sprecher wechselt, nie mitten im Satz.
+    `ende`: bis hierhin gehört die Zeit dem Segment (Untertitel reichen manchmal in den nächsten hinein)."""
+    texte = [s.text for s in saetze(seg.text)]
+    rede = sorted((Wechsel(max(w.start, seg.start), min(w.ende, ende), w.sprecher) for w in wechsel
+                   if min(w.ende, ende) - max(w.start, seg.start) > 0), key=lambda w: w.start)
+    if len(texte) < 2 or len({w.sprecher for w in rede}) < 2:
+        return [seg]
+    grenzen = [seg.start, *_satzgrenzen([len(t) for t in texte], rede), ende]
+    stuecke = [Segment(start=von, ende=bis, text=t) for t, (von, bis) in zip(texte, pairwise(grenzen), strict=True)]
+    gruppen: list[tuple[str | None, Segment]] = []
+    for stueck, wer in zip(stuecke, erben(nach_trennung(stuecke, rede)), strict=True):
+        if gruppen and gruppen[-1][0] == wer:
+            vorne = gruppen[-1][1]
+            gruppen[-1] = (wer, vorne.model_copy(update={"ende": stueck.ende, "text": f"{vorne.text} {stueck.text}"}))
+        else:
+            gruppen.append((wer, stueck))
+    for i in range(1, len(gruppen)):          # jeder beginnt mit seinem eigenen Einsatz, auch wenn die Schätzung daneben lag
+        (_, vorne), (wer, stueck) = gruppen[i - 1], gruppen[i]
+        einsaetze = [b.start for a, b in pairwise(rede) if b.sprecher == wer != a.sprecher 
+                     and vorne.start + len(vorne.text) / SCHNELLSTENS <= b.start < stueck.ende]
+        beginn = min(einsaetze, key=lambda t: abs(t - stueck.start), default=stueck.start)
+        gruppen[i - 1] = (gruppen[i - 1][0], vorne.model_copy(update={"ende": beginn}))
+        gruppen[i] = (wer, stueck.model_copy(update={"start": beginn}))
+    return [seg] if len(gruppen) == 1 else [seg.model_copy(update={"start": s.start, "ende": s.ende, "text": s.text}) for _, s in gruppen]
+
+
 def an_wechseln_teilen(segmente: list[Segment], wechsel: list[Wechsel]) -> list[Segment]:
     """Segmente des Hördienstes an den Sprecherwechseln der Trennung teilen (Wortzeiten): ein Segment von 15 Sekunden
     enthält oft zwei Sprecher und ging sonst ganz an den überwiegenden (K3 der Vertonung, 18.10.2026). Jedes Wort geht an
     den Sprecher, dessen Abschnitt es am meisten überlappt; ein Wort ohne Überlappung bleibt beim vorigen. Segmente ohne
-    Wörter bleiben, wie sie sind."""
+    Wörter (Untertitel, Texte anderer Apps) werden an Satzenden geteilt (`_an_satzenden_teilen`)."""
     aus: list[Segment] = []
-    for seg in segmente:
-        if not seg.woerter or not wechsel:
+    for i, seg in enumerate(segmente):
+        if not wechsel:
             aus.append(seg)
+            continue
+        if not seg.woerter:
+            danach = segmente[i + 1].start if i + 1 < len(segmente) else seg.ende
+            aus += _an_satzenden_teilen(seg, wechsel, min(seg.ende, danach) if danach > seg.start else seg.ende)
             continue
         gruppen: list[tuple[str | None, list]] = []
         bisher: str | None = None

@@ -80,3 +80,40 @@ def test_an_wechseln_teilen_nach_wortzeiten():
     assert nach_trennung(teile, wechsel) == ["A", "B", "A"]
     ohne_woerter = Segment(start=0.0, ende=4.0, text="x")
     assert an_wechseln_teilen([ohne_woerter], wechsel) == [ohne_woerter]
+
+
+def test_ohne_wortzeiten_teilen_an_satzenden():
+    from app.transkription.dienste import Wechsel
+    from app.transkription.modell.transkript import Segment
+    from app.transkription.sprechererkennung import an_wechseln_teilen
+
+    wechsel = [Wechsel(2.4, 3.1, "A"), Wechsel(3.6, 7.4, "B"), Wechsel(7.4, 9.3, "A"), Wechsel(12.0, 14.0, "A")]
+    frage = Segment(start=2.3, ende=9.3, text="What's in here? I don't know. That's for women, for the use of it. Why did you mix it?")
+    danach = Segment(start=12.0, ende=14.0, text="You don't know? Really?")
+    teile = an_wechseln_teilen([frage, danach], wechsel)
+    assert [s.text for s in teile] == ["What's in here?", "I don't know. That's for women, for the use of it.",
+                                       "Why did you mix it?", "You don't know? Really?"]
+    assert [round(s.start, 1) for s in teile] == [2.3, 3.6, 7.4, 12.0]        # Grenzen auf den Sprecherwechseln
+    assert " ".join(s.text for s in teile[:3]) == frage.text                    # kein Wort verloren, keins doppelt
+
+
+def test_ohne_wortzeiten_nie_mitten_im_satz():
+    from app.transkription.dienste import Wechsel
+    from app.transkription.modell.transkript import Segment
+    from app.transkription.sprechererkennung import an_wechseln_teilen
+
+    wechsel = [Wechsel(0.0, 2.0, "A"), Wechsel(2.0, 4.0, "B")]
+    ein_satz = Segment(start=0.0, ende=4.0, text="untertitel ohne satzzeichen bleiben ganz")
+    assert an_wechseln_teilen([ein_satz], wechsel) == [ein_satz]
+
+
+def test_ueberlappende_untertitel_enden_am_naechsten():
+    from app.transkription.dienste import Wechsel
+    from app.transkription.modell.transkript import Segment
+    from app.transkription.sprechererkennung import an_wechseln_teilen
+
+    wechsel = [Wechsel(0.0, 2.0, "A"), Wechsel(2.0, 4.0, "B"), Wechsel(5.0, 9.0, "A")]
+    vorn = Segment(start=0.0, ende=9.0, text="Was ist das hier? Das ist nur Ingwer.")
+    teile = an_wechseln_teilen([vorn, Segment(start=5.0, ende=9.0, text="Aha.")], wechsel)
+    assert [s.text for s in teile] == ["Was ist das hier?", "Das ist nur Ingwer.", "Aha."]
+    assert teile[1].ende == 5.0

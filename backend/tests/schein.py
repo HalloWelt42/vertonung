@@ -68,6 +68,7 @@ class ScheinLeitstelle:
         self.dienste: list[str] = []                   # welcher Dienst je Aufruf gefragt war
         self.kann_laufend = True                       # False: ein Klangwerk, das laufenden Ton noch nicht kennt
         self.stroeme: dict[str, bytes] = {}
+        self.wechsel: list[tuple[float, float, str]] = []      # wer wann spricht (Sprechertrennung)
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         if request.url.path == "/v1/chat/completions":          # Sprachmodell: übersetzt mit "DE: " davor
@@ -75,7 +76,8 @@ class ScheinLeitstelle:
             self.modelle.append(daten.get("model"))
             stuecke = [json.loads(z) for z in daten["messages"][-1]["content"].splitlines() if z.startswith("{")]
             self.uebersetzt += len(stuecke)
-            antwort = {"abschnitte": [{"nr": x["nr"], "text": f"DE: {x['text']}"} for x in stuecke]}
+            antwort = {"abschnitte": [{"nr": x["nr"], "text": x["text"] if "fremd" in x else f"DE: {x['text']}"}
+                                      for x in stuecke]}
             return httpx.Response(200, json={"model": "qwen/qwen3-next-80b", "choices": [
                 {"message": {"role": "assistant", "content": json.dumps(antwort)}, "finish_reason": "stop"}]})
         m = re.match(r"^/v1/dienste/([^/]+)/(.*)$", request.url.path)
@@ -107,6 +109,11 @@ class ScheinLeitstelle:
             return httpx.Response(200, json={"filename": name, "sample_rate": 24000})
         if rest.startswith("tts/strom/") and (roh := self.stroeme.pop(rest.rsplit("/", 1)[1], None)) is not None:
             return httpx.Response(200, stream=Haeppchen(roh), headers={"content-type": "audio/wav"})
+        if rest == "speaker/diarize":
+            return httpx.Response(200, json={"turns": [{"start": a, "end": b, "speaker": w} for a, b, w in self.wechsel]})
+        if rest == "speaker/embed":
+            zeiten = json.loads(re.search(r'name="segments"\r\n\r\n(.*?)\r\n--', request.content.decode("latin-1"), re.S).group(1))
+            return httpx.Response(200, json={"embeddings": [None] * len(zeiten)})
         if rest == "stt":                                       # Hören: der gesprochene Text, dessen Länge am besten passt
             self.gehoert += 1
             roh = request.content[request.content.index(b"RIFF"):]

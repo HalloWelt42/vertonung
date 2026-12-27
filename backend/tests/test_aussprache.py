@@ -19,7 +19,8 @@ def test_abweichungen_und_quote():
 
 def test_hinweis_ab_der_schwelle():
     assert not Bericht(aussprache=AUSSPRACHE_HINWEIS).mit_hinweis
-    assert Bericht(aussprache=AUSSPRACHE_HINWEIS + 0.01).mit_hinweis and Bericht(versatz_s=0.4).mit_hinweis
+    assert Bericht(aussprache=AUSSPRACHE_HINWEIS + 0.01).mit_hinweis and Bericht(versatz_s=1.2).mit_hinweis
+    assert not Bericht(versatz_s=0.4).mit_hinweis            # so wenig später fällt nicht auf (TV-24)
 
 
 def test_spannen_und_hoerstuecke():

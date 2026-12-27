@@ -9,7 +9,7 @@ import pytest
 
 from app.modell.plan import StimmWahl
 from app.planen import Segment, aus_segmenten
-from app.uebersetzen import Budget, UebersetzungFehlt, budgets, glaetten, plan_uebersetzen, zu_lang
+from app.uebersetzen import Budget, UebersetzungFehlt, budgets, glaetten, plan_uebersetzen, stehen_geblieben, zu_lang
 
 SERENA = StimmWahl(art="katalog", name="serena")
 
@@ -22,6 +22,7 @@ class Modell:
         self.anfragen: list[list[int]] = []
         self.knapper: list[list[int]] = []
         self.modelle: list[str | None] = []
+        self.fremd: list[tuple[int, list[str]]] = []
         self.auslassen, self.nie, self.lang = set(auslassen), set(nie), set(lang)
 
     async def chat(self, nachrichten, *, modell=None, **_):
@@ -30,6 +31,9 @@ class Modell:
         if nachrichten[0].inhalt.startswith("Du überarbeitest"):
             self.knapper.append([s["nr"] for s in stuecke])
             return SimpleNamespace(text=json.dumps({"abschnitte": [{"nr": s["nr"], "text": f"kurz {s['nr']}"} for s in stuecke]}))
+        if "fremd" in stuecke[0]:
+            self.fremd += [(s["nr"], s["fremd"]) for s in stuecke]
+            return SimpleNamespace(text=json.dumps({"abschnitte": [{"nr": s["nr"], "text": "Wer war das?"} for s in stuecke]}))
         self.anfragen.append([s["nr"] for s in stuecke])
         aus = [{"nr": s["nr"], "text": f"DE: {s['text'] * (5 if s['nr'] in self.lang else 1)}" + chr(0x2013)} for s in stuecke
                if s["nr"] not in self.nie and not (s["nr"] in self.auslassen and len(self.anfragen) == 1)]
@@ -45,7 +49,7 @@ MODELL = "qwen/qwen3.6-35b-a3b"
 
 
 async def uebersetzen(p, m, merken=_nichts):
-    return await plan_uebersetzen(p, m, zeichen_je_s=TEMPO, komfort=1.15, hoechstens=1.5, fortschritt=_nichts,
+    return await plan_uebersetzen(p, m, zeichen_je_s=TEMPO, komfort=1.15, fortschritt=_nichts,
                                   pruefen=_nichts, merken=merken, modell=MODELL)
 
 
@@ -59,7 +63,7 @@ def test_budget_und_glaetten():
     p = plan()
     assert p.ausgangssprache == "en" and [a.original for a in p.abschnitte] == [a.text for a in p.abschnitte]
     # Fenster bis zum nächsten Abschnitt (2,5 / 3,5 / 6 s, der letzte bis zum Ende der Quelle) mal 10 Zeichen je Sekunde
-    assert budgets(p, TEMPO, 1.15, 1.5) == {1: Budget(28, 37), 2: Budget(40, 52), 3: Budget(69, 90)}
+    assert budgets(p, TEMPO, 1.15) == {1: Budget(25, 28), 2: Budget(35, 40), 3: Budget(60, 69)}
     assert glaetten(f"{chr(0x201E)}Ja{chr(0x201C)} {chr(0x2013)} gut{chr(0x2026)}") == '"Ja" - gut...'
 
 
@@ -90,18 +94,27 @@ async def test_zu_lange_uebersetzung_wird_knapper_erbeten():
     p = plan()
     m = Modell(lang={1})
     await uebersetzen(p, m)
-    assert m.knapper == [[1]] and p.abschnitte[0].text == "kurz 1"      # 79 Zeichen über der Grenze von 37
+    assert m.knapper == [[1]] and p.abschnitte[0].text == "kurz 1"      # 79 Zeichen über der Grenze von 28
     assert m.modelle == [MODELL, MODELL]                                 # Übersetzen und Knapperfassen nennen das Modell
+
+
+async def test_stehen_gebliebene_saetze_werden_nachuebersetzt():
+    p = plan()
+    p.abschnitte[1].original = "Who was it? ¿Quién fue? And then?"
+    m = Modell()
+    await uebersetzen(p, m)
+    assert m.fremd == [(2, ["¿Quién fue?"])] and p.abschnitte[1].text == "Wer war das?"
+    assert stehen_geblieben("Okay. Thank you.", "Okay. Danke.") == []          # ein Wort darf in beiden Sprachen gleich sein
 
 
 def test_zu_lang_gesprochenes_wird_erkannt():
     p = plan()
     for a, dauer in zip(p.abschnitte, (5.0, 3.6, 4.0)):
         a.text, a.dauer_s = "x" * 50, dauer
-    lang = zu_lang(p, {1, 2, 3}, 1.5)
-    # 5 s in 2,5 s braucht zweifach: knapper auf 50 * 1,5 / 2 * 0,95 Zeichen; 3,6 s in 3,5 s und 4 s in 6 s passen
-    assert [(f.nr, f.grenze) for f in lang] == [(1, 35)]
-    assert zu_lang(p, {2, 3}, 1.5) == []                                 # nur Abschnitte, die dieser Lauf übersetzt hat
+    lang = zu_lang(p, {1, 2, 3}, 1.15)
+    # 5 s in 2,5 s braucht zweifach: knapper auf 50 * 1,15 / 2 * 0,95 Zeichen; 3,6 s in 3,5 s und 4 s in 6 s passen
+    assert [(f.nr, f.grenze) for f in lang] == [(1, 27)]
+    assert zu_lang(p, {2, 3}, 1.15) == []                                # nur Abschnitte, die dieser Lauf übersetzt hat
 
 
 def test_modell_zum_uebersetzen_nie_leer():

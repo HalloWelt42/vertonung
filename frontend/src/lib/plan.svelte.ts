@@ -11,7 +11,7 @@ export interface Satzhinweis { text: string; titel?: string; ernst: boolean }
 
 const AUSSPRACHE_HINWEIS = 0.15;      // wie im Server (modell/plan.py)
 const GESTAUCHT_AB = 1.0001;
-const GESCHOBEN_AB_S = 0.01;
+const GESCHOBEN_AB_S = 1.0;      // wie SPAETER_HINWEIS_S im Backend: weniger fällt nicht auf
 const komma = (x: number, stellen: number) => x.toFixed(stellen).replace(".", ",");
 export const prozent = (x: number) => `${Math.round(x * 100)} %`;
 export const gestaucht = (a: Abschnitt) => (a.bericht?.stauchung ?? 1) > GESTAUCHT_AB;

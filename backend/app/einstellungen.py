@@ -73,8 +73,15 @@ class AppEinstellungen(TranskriptionsEinstellungen, Grundeinstellungen):
 
     komfort: float = Field(1.15, ge=1.0, le=1.5, title="Stauchen unauffällig bis",
                            json_schema_extra={**ZEITGENAU, "schritt": 0.05, "einheit": "fach"},
-                           description="Bis zu diesem Faktor klingt schnelleres Sprechen noch natürlich; mehr wird im Bericht "
-                                       "als Hinweis vermerkt.")
+                           description="Bis zu diesem Faktor klingt schnelleres Sprechen noch natürlich. Was darüber läge, wird "
+                                       "erst knapper formuliert; hilft das nicht, steht es als Hinweis im Bericht.")
+    spaeter_hoechstens: float = Field(0.8, ge=0.0, le=3.0, title="Später beginnen höchstens",
+                                      json_schema_extra={**ZEITGENAU, "schritt": 0.1, "einheit": "s"},
+                                      description="Ist ein Satz zu lang, darf der nächste so viel später beginnen, bevor "
+                                                  "schneller gesprochen wird. Nur wenn der nächste selbst Luft hat.")
+    sprecher_schneiden: bool = Field(True, title="An Sprecherwechseln schneiden", json_schema_extra=ZEITGENAU,
+                                     description="Kommt ein Video ohne Sprecher, erkennt die Vertonung sie vorher selbst. "
+                                                 "Jeder antwortet dann zu seiner Zeit. Kostet etwas Rechenzeit.")
     hoechstens: float = Field(1.5, ge=1.0, le=2.0, title="Stauchen höchstens",
                               json_schema_extra={**ZEITGENAU, "schritt": 0.05, "einheit": "fach"},
                               description="Schneller wird nie gesprochen; was dann noch fehlt, wird nach hinten geschoben. "

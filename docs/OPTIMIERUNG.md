@@ -198,3 +198,21 @@ kleineren Sprechers nehmen (doppelte Trennzeit, an mehr als einer Aufnahme zu pr
 Offen: die Trennung bleibt empfindlich (kleine Abweichungen im Ton kippen die Gruppierung); Messgröße Aussprache nach
 Wörtern gewichten statt je Abschnitt; kurze Einwürfe (unter 1,5 s) eher mit dem Nachbarabschnitt desselben Sprechers
 zusammenfassen oder bei hoher Stauchung schieben.
+
+## Schnitt an Sprecherwechseln und Zeitlage (TV-24, 27.12.2026)
+
+K3, 18 Untertitel ohne Sprecher und Wortzeiten, übersetzt mit Qwen3-next 80B. Die Länge des Gesprochenen ist gerechnet
+(18,5 Zeichen je Sekunde), nicht gesprochen.
+
+| Stand | Abschnitte | gestaucht | über 1,15 | größte Stauchung | größter Versatz |
+|---|---|---|---|---|---|
+| vorher | 18 (in 11 sprechen beide) | 3 | 1 | 1,32 | 0 |
+| nur feiner geschnitten | 33 | 9 | 7 | 1,50 | 0 |
+| dazu bis 0,8 s später beginnen | 33 | 2 | 0 | 1,12 | 0,75 s |
+
+- Satzgrenzen ohne Wortzeiten: nach Zeichenzahl auf die Sprechzeit verteilt und auf den Sprecherwechsel gerückt. Gegen die
+  Wortzeiten von Whisper im Mittel (Median) 0,38 s daneben, 69 von 79 Sätzen beim richtigen Sprecher.
+- Feiner schneiden allein macht das Stauchen schlimmer: kurze Antworten haben kaum Platz. Erst das spätere Beginnen des
+  nächsten (nur wenn der Luft hat) löst es.
+- Übersetzt wird auf normales Tempo (vorher auf das 1,15-fache), knapper gefasst ab dem 1,15-fachen (vorher 1,5).
+- Sätze in einer dritten Sprache ließ das Modell trotz Anweisung stehen; sie werden jetzt erkannt und nachübersetzt.

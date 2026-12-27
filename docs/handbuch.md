@@ -138,6 +138,11 @@ wegen seiner kürzeren Dauer wiederholt oder durch eine andere Stimme ersetzt (H
 - Eine Vertonung spricht nur auf einem Rechner: der Dienst zum Klonen muss auf beiden Macs liegen und frei gegeben sein, und
   "Gleichzeitig sprechen" in den Einstellungen muss mindestens 2 sein. Die Rechner teilen sich die Abschnitte selbst auf:
   wer frei ist, nimmt den nächsten.
+- Im Dialog antwortet einer zu früh oder zu spät: "An Sprecherwechseln schneiden" muss in den Einstellungen an sein. Kommt
+  ein Video ohne Sprecher, erkennt die Vertonung sie dann vorher selbst und teilt an Satzenden. Scheitert das, geht die
+  Vertonung mit den groben Abschnitten weiter (Protokoll "dienst.ohne_sprecher").
+- Ein Satz wird zu schnell gesprochen: zuerst zählt die Pause bis zum nächsten, dann darf der nächste etwas später
+  beginnen ("Später beginnen höchstens"), dann wird knapper übersetzt, erst zuletzt schneller gesprochen (TV-24).
 - Transkribieren hängt: die Leitstelle meldet keinen Hördienst (Klangwerk hoeren nicht gestartet, oder der Mac schläft);
   Aufträge warten und laufen am nächsten Abschnitt weiter.
 - Das Mikrofon geht nicht: die Seite muss über HTTPS kommen ({{adresse}}), und das Gerät muss der Hausstelle vertrauen.

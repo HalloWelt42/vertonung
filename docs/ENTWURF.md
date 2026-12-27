@@ -112,7 +112,7 @@ entscheidet nur (Prüfung der Stücke, Zeitlage, Wahl der Referenzstelle).
 |---|---|---|
 | Vorlesen | Text oder Datei (Text, Markdown) | Sätze; eine Stimme |
 | Dialog | Text mit Zeilen `Name: Satz` | je Zeile ein Abschnitt; je Name eine Rolle mit Stimme |
-| Zeitgenau | Transkript der Transkription oder Untertitel (SRT, WebVTT) | Segmente zu Sätzen zusammengefasst (neuer Satz bei Pause über 1,2 s, Satzende oder Sprecherwechsel; unter 20 Zeichen am Vorgänger, wenn derselbe Sprecher spricht); je Sprecher eine Rolle |
+| Zeitgenau | Transkript der Transkription oder Untertitel (SRT, WebVTT) | Segmente zu Sätzen zusammengefasst (neuer Satz bei Pause über 1,2 s, Satzende oder Sprecherwechsel; unter 20 Zeichen am Vorgänger, wenn derselbe Sprecher spricht); je Sprecher eine Rolle. Kommt ein Text über den Dienst ohne Sprecher, werden sie vorher erkannt und die Segmente an Satzenden geteilt, wo der Sprecher wechselt |
 
 **Aufträge:**
 
