@@ -14,7 +14,7 @@ schluessel_orte:
   - "Pi: `{{wurzel}}/.env`, Modus 0600, für Werte, die nicht ins Repo gehören"
   - "Pi: `{{wurzel}}/zertifikate/`, Blattzertifikat mit Schlüssel aus der Hausstelle (vom Ausrollen)"
 einrichten: einrichten.sh
-stand: d85cee5
+stand: 6484870
 ---
 
 # Vertonung
@@ -101,7 +101,8 @@ Sprechdienstes). Unter Stimmen bei "Private Stimmen für" je Eintrag eine App au
 "alle privaten Stimmen" oder eine bestimmte Stimme wählen (Erlaubnisliste); der Medienpool bekommt nur einzelne.
 Unter Zeitgenau steht "Modell zum Übersetzen" (Vorgabe `qwen/qwen3-next-80b`): die Vertonung nennt dieses Modell bei
 jeder Anfrage, die Leitstelle wählt nie selbst; die Auswahl zeigt nur Modelle, die die Leitstelle der App fürs
-Übersetzen anbietet.
+Übersetzen anbietet. Damit Musik und Geräusche bleiben, muss am Mac der Dienst `klangwerk-stimme-entfernen`
+stehen ([[Klangwerk]]).
 
 Probe: unter Einstellungen, Verbindungen sind Kellerwolke und Leitstelle grün, und ein kurzer Text spricht hörbar mit
 einer Katalogstimme.

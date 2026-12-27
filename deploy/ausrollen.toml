@@ -9,6 +9,6 @@ ton = true
 # Fähigkeiten; der Schlüssel geht als feste Einstellung in die .env auf dem Pi, niemand trägt ihn mehr ein
 [zugaenge]
 name = "Vertonung"
-leitstelle = ["text", "uebersetzen", "hoeren", "sprecher_erkennen", "sprecher_trennen", "stimme", "stimme_klonen", "ton"]
+leitstelle = ["text", "uebersetzen", "hoeren", "sprecher_erkennen", "sprecher_trennen", "stimme_entfernen", "stimme", "stimme_klonen", "ton"]
 # Konto der Kellerwolke, dem die App gehört: das Ausrollen besorgt auch Adresse und App-Schlüssel dort
 kellerwolke = "admin"
