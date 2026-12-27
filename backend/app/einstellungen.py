@@ -86,6 +86,16 @@ class AppEinstellungen(TranskriptionsEinstellungen, Grundeinstellungen):
                                   description="Sagt der Vertonung, wer wann spricht. MOSS hört auch kurze Antworten heraus "
                                               "(Messung 27.12.2026). Läuft der Dienst nicht, gilt der Dienst für die "
                                               "Sprechertrennung aus dem Bereich Sprecher.")
+    hintergrund_behalten: bool = Field(True, title="Musik und Geräusche behalten", json_schema_extra=ZEITGENAU,
+                                       description="Nimmt die Stimme aus dem Original und legt die neue über Musik und "
+                                                   "Geräusche. Kostet etwas Rechenzeit. Läuft der Dienst nicht, bleibt es bei "
+                                                   "der Stimme allein.")
+    hintergrund_leiser_db: float = Field(6.0, ge=0.0, le=30.0, title="Hintergrund beim Sprechen leiser um",
+                                         json_schema_extra={**ZEITGENAU, "schritt": 1, "einheit": "dB"},
+                                         description="Solange gesprochen wird, treten Musik und Geräusche so weit zurück. "
+                                                     "0: so laut wie im Original.")
+    dienst_hintergrund: str = Field("klangwerk-stimme-entfernen", title="Dienst zum Entfernen der Stimme", json_schema_extra=ZEITGENAU,
+                                    description="Zerlegt die Aufnahme in Stimme und Rest.")
     hoechstens: float = Field(1.5, ge=1.0, le=2.0, title="Stauchen höchstens",
                               json_schema_extra={**ZEITGENAU, "schritt": 0.05, "einheit": "fach"},
                               description="Schneller wird nie gesprochen; was dann noch fehlt, wird nach hinten geschoben. "

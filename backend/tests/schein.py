@@ -70,6 +70,9 @@ class ScheinLeitstelle:
         self.stroeme: dict[str, bytes] = {}
         self.wechsel: list[tuple[float, float, str]] = []      # wer wann spricht (Sprechertrennung)
         self.getrennt: list[str] = []                  # welcher Dienst je Sprechertrennung gefragt war
+        self.rest: bytes | None = None                 # was vom Original ohne Stimme bleibt; None: nichts Hörbares
+        self.entfernt = 0                              # wie oft die Stimme aus einer Aufnahme genommen wurde
+        self.entfernt_nicht = False                    # der Dienst dafür scheitert
         self.trennt_nicht: set[str] = set()            # diese Dienste scheitern beim Trennen
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
@@ -116,6 +119,14 @@ class ScheinLeitstelle:
             if m.group(1) in self.trennt_nicht:
                 return httpx.Response(422, json={"detail": "Trenndienst lehnt ab"})
             return httpx.Response(200, json={"turns": [{"start": a, "end": b, "speaker": w} for a, b, w in self.wechsel]})
+        if rest == "stimme/entfernen":
+            self.entfernt += 1
+            if self.entfernt_nicht:
+                return httpx.Response(422, json={"detail": "Stimme entfernen lehnt ab"})
+            if self.rest:
+                self.dateien["rest.wav"] = self.rest
+            return httpx.Response(200, json={"stimme": {"filename": "stimme.wav"}, "rest": {"filename": "rest.wav"},
+                                             "stimme_db": -20.0, "rest_db": -25.0 if self.rest else None, "rechenzeit_s": 1.0})
         if rest == "speaker/embed":
             zeiten = json.loads(re.search(r'name="segments"\r\n\r\n(.*?)\r\n--', request.content.decode("latin-1"), re.S).group(1))
             return httpx.Response(200, json={"embeddings": [None] * len(zeiten)})

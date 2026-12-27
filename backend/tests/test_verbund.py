@@ -124,6 +124,7 @@ async def test_ganzer_weg(tmp_path: Path):
                 assert r.status_code == 201, r.text
                 z = r.json()
                 assert z["plan"]["ausgangssprache"] == "en" and z["plan"]["abschnitte"][0]["original"] == "Hello everyone."
+                schein.rest = ton_stereo(12.0)                      # Musik und Geräusche bleiben unter der Stimme
                 a = (await c.post(f"/api/v1/plaene/{z['id']}/vertonen", headers=h)).json()
                 erg = (await fertig(c, h, a["id"]))["ergebnis"]
                 assert erg["pfad"].endswith("Verbundtest Show.sprache.wav") and schein.uebersetzt == 2
@@ -136,6 +137,9 @@ async def test_ganzer_weg(tmp_path: Path):
                 datei.write_bytes(wav.content)
                 e = await Ton().eigenschaften(datei)
                 assert (e.rate, e.kanaele) == (48000, 2) and e.dauer_s >= 12.0
+                werte = await Ton().lesen(datei, 48000, beginn=10.0, ende=11.0)
+                assert schein.entfernt == 1 and abs(werte).max() > 0.1          # nach dem letzten Satz klingt der Hintergrund weiter
+                schein.entfernt_nicht = True                                    # ab hier fällt der Dienst aus: es bleibt die Stimme allein
 
                 # Dienst für andere Apps: Aufnahme mit englischen Segmenten zweier Sprecher, Ergebnis als M4A wie die Quelle
                 segmente = [{"start": 0.5, "ende": 2.5, "text": "Good evening.", "sprecher": "Host"},
@@ -160,6 +164,7 @@ async def test_ganzer_weg(tmp_path: Path):
                 datei.write_bytes(m4a.content)
                 e = await Ton().eigenschaften(datei)
                 assert (e.rate, e.kanaele, e.kodierung) == (48000, 2, "aac") and e.dauer_s >= 10.0
+                assert schein.entfernt == 2
                 assert m4a.content.index(b"moov") < m4a.content.index(b"mdat")      # Inhaltsverzeichnis vorn
                 # die Texte: Segmente kamen vom Sender (kein Transkript zurück), der Text der Tonspur an seinen Zeiten
                 t = (await c.get(f"/api/v1/dienst/{dienst_auftrag}/texte", headers=h)).json()

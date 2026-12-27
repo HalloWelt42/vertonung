@@ -144,6 +144,10 @@ wegen seiner kürzeren Dauer wiederholt oder durch eine andere Stimme ersetzt (H
   (Protokoll "sprecher.ohne_trennung"). Scheitert auch das, geht die Vertonung mit den groben Abschnitten weiter.
 - Ein Satz wird zu schnell gesprochen: zuerst zählt die Pause bis zum nächsten, dann darf der nächste etwas später
   beginnen ("Später beginnen höchstens"), dann wird knapper übersetzt, erst zuletzt schneller gesprochen (TV-24).
+- Musik und Geräusche fehlen in der Tonspur: "Musik und Geräusche behalten" muss an sein und der Dienst zum Entfernen der
+  Stimme bei der Leitstelle stehen (Klangwerk stimme-entfernen). Fällt er aus, wird die Vertonung mit der Stimme allein
+  fertig (Protokoll "vertonen.ohne_hintergrund"); danach einfach noch einmal vertonen. Ist unter der Sprache nichts zu
+  hören, bleibt es immer bei der Stimme.
 - Transkribieren hängt: die Leitstelle meldet keinen Hördienst (Klangwerk hoeren nicht gestartet, oder der Mac schläft);
   Aufträge warten und laufen am nächsten Abschnitt weiter.
 - Das Mikrofon geht nicht: die Seite muss über HTTPS kommen ({{adresse}}), und das Gerät muss der Hausstelle vertrauen.

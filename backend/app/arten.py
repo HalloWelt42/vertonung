@@ -18,16 +18,16 @@ from pydantic import BaseModel, Field
 from appkern.anfragen import Angebot
 from appkern.auftraege import Art, Kontext, Phase
 from appkern.kellerwolke import Aktion, Kellerwolke, StandVeraltet
-from appkern.ton import Tonarbeit, Tonformat
+from appkern.ton import Gelegt, Tonarbeit, Tonformat
 
 from .modell.plan import Ergebnis, Plan
 from .sprechen import KeineLeitstelle
 from .teile import Teile
 from .dienst import DienstEingabe, dienst_ausfuehren
-from . import aussprache, beschreiben
+from . import aussprache, beschreiben, hintergrund
 from .tempo import Probe
 from .uebersetzen import knapper_fassen, plan_uebersetzen, zu_lang
-from .werk.werk import ziel_format
+from .werk.werk import RATE, ziel_format
 from .geduld import Geduld, GeduldigeLeitstelle
 
 # Ein Dienstauftrag wartet auf das Transkribieren seiner Aufnahme, einen eigenen Auftrag: es laufen immer weniger
@@ -35,6 +35,7 @@ from .geduld import Geduld, GeduldigeLeitstelle
 GLEICHZEITIG = 4
 DIENST_HOECHSTENS = 2
 
+STIMMFORMAT = Tonformat(rate=RATE, kanaele=1, kodierung="pcm_f32le")      # Stimme vor dem Mischen
 KOPF_BYTES = 4 * 1024 * 1024      # zum Messen des Quellformats reicht meist der Anfang der Datei
 
 
@@ -86,6 +87,23 @@ def uebertragen(ziel: Plan, gelaufen: Plan) -> Plan:
     return ziel
 
 
+async def hintergrund_unterlegen(teile: Teile, k: Kontext, kw: Kellerwolke, haupt_id: UUID, plan_id: UUID, name: str, ordner: Path,
+                                 geduld: Geduld, ton: Tonarbeit, stimme: Path, ziel: Path, format: Tonformat) -> Gelegt | None:
+    """Musik und Geräusche der Aufnahme unter die fertige Stimme. Fällt das Trennen aus, bleibt es bei der Stimme allein: die
+    Vertonung wird fertig, der Ausfall steht im Protokoll."""
+    einst = teile.einstellungen
+    await k.fortschritt(0.92, "Musik und Geräusche übernehmen", phase="hintergrund")
+    try:
+        teil = await hintergrund.abtrennen(teile.geruest.leitstelle, kw, haupt_id, einst.dienst_hintergrund, teile.speicher(plan_id),
+                                           ordner, geduld, titel=f"{name}, Stimme entfernen")
+    except hintergrund.AUSFALL as f:
+        teil = None
+        await teile.geruest.protokoll.eintragen("vertonen.ohne_hintergrund", f"{name}: {f.meldung}", stufe="warnung",
+                                                bezug_art="auftrag", bezug_name=name)
+        await k.fortschritt(0.95, "Musik und Geräusche fehlen: Dienst nicht verfügbar")
+    return await hintergrund.unterlegen(ton, stimme, teil, ziel, format, einst, titel=f"{name}, mischen")
+
+
 async def plan_ausfuehren(teile: Teile, k: Kontext, plan_id: UUID, anfrage_id: UUID | None) -> dict:
     """Einen Plan ausführen (Auftrag Vertonen und Dienst): übersetzen, sprechen, fügen, ablegen, Plan zurückschreiben."""
     plaene = teile.plaene_fuer(anfrage_id)
@@ -126,13 +144,17 @@ async def plan_ausfuehren(teile: Teile, k: Kontext, plan_id: UUID, anfrage_id: U
             plan.quelle_dauer_s = plan.quelle_dauer_s or dauer
         format, endung = ziel_format(plan.art, plan.ziel.format, einst.mp3_bitrate, quelle)
         ziel = ordner / f"ergebnis{endung}"
+        behalten = plan.art == "zeitgenau" and einst.hintergrund_behalten and ls is not None
+        # Mit Hintergrund entsteht zuerst die Stimme allein, verlustfrei; ins Zielformat geht es genau einmal, beim Mischen
+        stimme = ordner / "stimme.wav" if behalten else ziel
+        stimmformat = STIMMFORMAT if behalten else format
 
         async def sprechen(p: Plan, von: float, bis: float):
             async def fortschritt(anteil: float, text: str) -> None:
                 await k.fortschritt(von + (bis - von) * anteil, text, phase="sprechen")
 
-            g, gelegt = await teile.werk(geduld, await teile.sprechplaetze()).ausfuehren(p, stimme=teile.gewaehlt, speicher=teile.speicher(plan_id), ziel=ziel,
-                                                      format=format, fortschritt=fortschritt, pruefen=k.pruefen,
+            g, gelegt = await teile.werk(geduld, await teile.sprechplaetze()).ausfuehren(p, stimme=teile.gewaehlt, speicher=teile.speicher(plan_id), ziel=stimme,
+                                                      format=stimmformat, fortschritt=fortschritt, pruefen=k.pruefen,
                                                       komfort=einst.komfort, hoechstens=einst.hoechstens,
                                                       spaeter=einst.spaeter_hoechstens)
             schluessel = {r.kennung: await teile.tempo_schluessel(r, p.sprache) for r in p.rollen}
@@ -154,9 +176,12 @@ async def plan_ausfuehren(teile: Teile, k: Kontext, plan_id: UUID, anfrage_id: U
                 gelaufen, gelegt = await sprechen(gelaufen, 0.88, 0.91)
         if einst.aussprache_pruefen and ls:
             await k.fortschritt(0.91, "Aussprache prüfen", phase="sprechen")
-            await aussprache.pruefen(gelaufen, ziel, gelegt.datei.dauer_s, ordner / "aussprache", ton,
+            await aussprache.pruefen(gelaufen, stimme, gelegt.datei.dauer_s, ordner / "aussprache", ton,
                                      lambda d, s: geduld(lambda: teile.hoeren_woerter(d, s), "Hören"))
-        await k.fortschritt(0.92, "Ablegen", phase="ablegen")
+        if behalten:
+            gelegt = await hintergrund_unterlegen(teile, k, kw, haupt_id, plan_id, gelaufen.name, ordner, geduld, ton, stimme, ziel,
+                                                  format) or gelegt
+        await k.fortschritt(0.97, "Ablegen", phase="ablegen")
         erg = await plaene.ergebnis_ablegen(haupt_id, ziel)
         dauer_s = round(gelegt.datei.dauer_s, 2)
         welle = gelegt.wellenform or []
@@ -194,6 +219,7 @@ def arten(teile: Teile) -> list[Art]:
     phasen = [Phase(schluessel="vorbereiten", titel="Vorbereiten", symbol="box-open"),
               Phase(schluessel="uebersetzen", titel="Übersetzen", symbol="language"),
               Phase(schluessel="sprechen", titel="Sprechen", symbol="microphone"),
+              Phase(schluessel="hintergrund", titel="Hintergrund", symbol="music"),
               Phase(schluessel="ablegen", titel="Ablegen", symbol="cloud-arrow-up")]
     dienstphasen = [phasen[0], Phase(schluessel="transkribieren", titel="Transkribieren", symbol="closed-captioning"), *phasen[1:]]
     return [

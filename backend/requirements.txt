@@ -1,4 +1,4 @@
-appkern[web,ton] @ https://github.com/HalloWelt42/appkern/archive/5e749421b7eb74573e0bc06b8ba986c725031524.tar.gz
+appkern[web,ton] @ https://github.com/HalloWelt42/appkern/archive/0f9e0f095c263618be74cc2d78193067cce6bfcc.tar.gz
 uvicorn[standard]>=0.30
 pytest>=8
 pytest-asyncio>=0.24

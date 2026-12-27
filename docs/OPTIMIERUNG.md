@@ -233,3 +233,15 @@ Dialog zugeordnet, danach das vorhandene Zusammenlegen ab 60 %:
 - MOSS macht aus einer Person gern zwei (ohne Zusammenlegen 255 von 281). 50 bis 70 % sind gleich gut, ab 80 % schlechter.
 - Zum Schneiden gilt deshalb MOSS (`schneiden_dienst`), pyannote springt ein, wenn es scheitert. Transkripte behalten ihre
   eigene Wahl (`dienst_trennen`): Lange Aufnahmen sind mit MOSS noch nicht verglichen.
+
+### Musik und Geräusche behalten (TV-25, 27.12.2026)
+
+Ein Dienst (BS-RoFormer) nimmt die Stimme aus der Aufnahme, die neue Stimme kommt über den Rest. Zum Schluss gemischt,
+damit es nur einmal ins Zielformat geht; die Aussprache wird an der Stimme allein geprüft.
+
+- Die deutsche Stimme war 3,1 dB leiser als das Original. Grund: beim Schritt von Mono auf Stereo teilte ffmpeg die
+  Leistung auf beide Kanäle auf. Behoben im Appkern; beim Mischen bekommt die Stimme dazu den Pegel der Originalstimme.
+- Beim Sprechen tritt der Hintergrund um 6 dB zurück (150 ms vorher, 500 ms nachher gleitend), einstellbar, 0 heißt wie im
+  Original.
+- Der Rest liegt im Zwischenspeicher des Plans (rund 10 MB je Minute). Wer einen Satz ändert, wartet nicht noch einmal.
+- Noch nicht gemessen: Rechenzeit und Speicher bei Aufnahmen über einer Stunde.
