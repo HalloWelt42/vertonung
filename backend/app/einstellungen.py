@@ -43,6 +43,10 @@ class AppEinstellungen(TranskriptionsEinstellungen, Grundeinstellungen):
                                        description="Spricht für Apps, die beim ersten Ton schon abspielen (Gespräch mit dem "
                                                    "Assistenten). Er muss schneller rechnen, als gesprochen wird, sonst "
                                                    "stockt die Wiedergabe.")
+    sprechplaetze: int = Field(2, ge=1, le=4, title="Gleichzeitig sprechen", json_schema_extra={**SPRECHEN, "einheit": "Rechner"},
+                               description="Auf so vielen Rechnern spricht eine Vertonung höchstens zugleich. Jeder holt sich "
+                                           "den nächsten Abschnitt, sobald er frei ist, der schnellere macht also mehr. "
+                                           "1: alles nacheinander.")
     dienst_hoeren: str = Field("klangwerk-hoeren", title="Dienst zum Hören", json_schema_extra=SPRECHEN,
                                description="Macht aus Ton Text mit Wortzeiten: für Transkripte und Notizen, für den "
                                            "Referenztext einer Stimme und zum Prüfen der Aussprache.")

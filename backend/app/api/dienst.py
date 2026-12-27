@@ -17,7 +17,7 @@ from pydantic import BaseModel, TypeAdapter, ValidationError
 
 from appkern.anmeldung import Konto
 from appkern.app import von
-from appkern.auftraege import Auftrag
+from appkern.auftraege import Auftrag, FalscherZustand
 
 from ..dienst import DienstEingabe, DienstSegment, Texte, ablegen, texte
 from ..modell.plan import Klonmodus, StimmWahl
@@ -92,6 +92,19 @@ def router(teile: Teile) -> APIRouter:
         if a is None or fremd(konto, a):
             raise HTTPException(404, "Diesen Dienstauftrag gibt es nicht (mehr)")
         return await texte(teile, a, await g.auftraege.holen(auftrag_id))
+
+    @r.post("/dienst/{auftrag_id}/fortsetzen", response_model=Auftrag, status_code=201)
+    async def fortsetzen(auftrag_id: str, konto: Konto = g.pflicht) -> Auftrag:
+        """Einen gescheiterten, abgebrochenen oder unterbrochenen Dienstauftrag weiterführen statt die Aufnahme neu zu
+        schicken: was schon transkribiert, übersetzt und gesprochen ist, bleibt. Zurück kommt der neue Auftrag; 404, wenn
+        es den alten nicht mehr gibt (abgeholt oder Frist um), 409, wenn er noch läuft oder schon fertig ist."""
+        a = await teile.dienstablage.eine(auftrag_id)
+        if a is None or fremd(konto, a):
+            raise HTTPException(404, "Diesen Dienstauftrag gibt es nicht (mehr)")
+        try:
+            return await teile.dienst_fortsetzen(a, von=von(konto))
+        except FalscherZustand as f:
+            raise HTTPException(409, str(f)) from f
 
     @r.post("/dienst/{auftrag_id}/abgeholt", response_model=Abgeholt)
     async def abgeholt(auftrag_id: str, konto: Konto = g.pflicht) -> Abgeholt:

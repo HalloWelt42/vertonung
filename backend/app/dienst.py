@@ -98,6 +98,8 @@ async def dienst_ausfuehren(teile: Teile, k: Kontext) -> dict:
     from .arten import plan_ausfuehren       # spät: arten bindet diesen Ablauf als Art ein
 
     e: DienstEingabe = k.eingabe
+    if vorgaenger := (await teile.geruest.auftraege.holen(k.auftrag_id)).wiederholung_von:
+        await teile.dienstablage.uebergeben(vorgaenger, k.auftrag_id)      # wiederholt über die Seite Aufträge
     kw = teile.zugang()
     plaene = teile.plaene
     await k.fortschritt(0.0, "Text suchen", phase="vorbereiten")

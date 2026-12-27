@@ -132,6 +132,12 @@ wegen seiner kürzeren Dauer wiederholt oder durch eine andere Stimme ersetzt (H
 
 - Sprechen scheitert: die Leitstelle meldet keinen Sprechdienst (Klangwerk sprechen nicht gestartet, oder der Mac
   schläft); Aufträge warten über den Appkern und versuchen es erneut.
+- Ein Dienstauftrag (etwa eine Nachvertonung aus [[TubeVault]]) endet vorzeitig: unter Aufträge wiederholen, oder dort, wo
+  er bestellt wurde. Transkript, Übersetzung und schon gesprochene Abschnitte bleiben, es geht beim nächsten Abschnitt
+  weiter (TV-21). Einen Neustart der Leitstelle wartet der Auftrag selbst ab.
+- Eine Vertonung spricht nur auf einem Rechner: der Dienst zum Klonen muss auf beiden Macs liegen und frei gegeben sein, und
+  "Gleichzeitig sprechen" in den Einstellungen muss mindestens 2 sein. Die Rechner teilen sich die Abschnitte selbst auf:
+  wer frei ist, nimmt den nächsten.
 - Transkribieren hängt: die Leitstelle meldet keinen Hördienst (Klangwerk hoeren nicht gestartet, oder der Mac schläft);
   Aufträge warten und laufen am nächsten Abschnitt weiter.
 - Das Mikrofon geht nicht: die Seite muss über HTTPS kommen ({{adresse}}), und das Gerät muss der Hausstelle vertrauen.

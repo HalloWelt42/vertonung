@@ -176,3 +176,83 @@ async def test_kurz_weg_bricht_nichts_ab(tmp_path, monkeypatch):
     neu, ziel = await ausfuehren(werk, aus_text("Kurz", "Ein Satz.", SERENA), tmp_path)
     assert ziel.is_file() and neu.abschnitte[0].bericht.versuche == 1
     assert [m.split(":")[0] for m in meldungen] == ["Sprechen", "Tondienst"]
+
+
+ZEHN = " ".join(f"Das ist der Satz mit der Nummer {w}." for w in
+                ("eins", "zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun", "zehn"))
+
+
+async def test_nach_einem_abbruch_geht_es_beim_naechsten_abschnitt_weiter(tmp_path):
+    """TV-21: Der Lauf scheitert mitten im Sprechen. Der neue bekommt den Plan ohne jedes Ergebnis (nur das Ende schreibt
+    ihn zurück) und spricht trotzdem nur den Rest; ein unvollständig abgelegter Abschnitt zählt nicht als fertig."""
+    class Bricht(Schein):
+        async def sprechen(self, text, *a, **kw):
+            if "sieben" in text:
+                raise RuntimeError("Leitstelle weg")
+            return await super().sprechen(text, *a, **kw)
+
+    plan = aus_text("Brief", ZEHN, SERENA)
+    erster = Bricht()
+    with pytest.raises(RuntimeError, match="Leitstelle weg"):
+        await ausfuehren(Werk(TonHier(), erster, ersatzstimme=lambda: "aiden"), plan, tmp_path)
+    assert len(erster.aufrufe) == 6 and all(a.gesprochen_als is None for a in plan.abschnitte)
+    dritter = next((tmp_path / "speicher").glob("00003-*.json"))
+    dritter.unlink()                                                           # der Ton liegt da, der Beleg fehlt
+
+    zweiter = Schein()
+    neu, ziel = await ausfuehren(Werk(TonHier(), zweiter, ersatzstimme=lambda: "aiden"), plan, tmp_path)
+    gesprochen = [t.rsplit(" ", 1)[1].strip(".") for _, t in zweiter.aufrufe]
+    assert gesprochen == ["drei", "sieben", "acht", "neun", "zehn"]
+    assert all(neu.stand(a) == "gesprochen" and a.bericht for a in neu.abschnitte) and ziel.is_file()
+    assert not list((tmp_path / "speicher").glob("neu-*"))
+
+
+async def test_sprechplaetze_teilen_sich_eine_schlange(tmp_path):
+    """Zwei Rechner, einer deutlich schneller: jeder nimmt sich den nächsten Abschnitt, sobald er frei ist. Nichts doppelt,
+    nichts vergessen, die Reihenfolge macht der Plan."""
+    class Rechner(Schein):
+        def __init__(self, pause: float) -> None:
+            super().__init__()
+            self.pause = pause
+
+        async def sprechen(self, *a, **kw):
+            await asyncio.sleep(self.pause)
+            return await super().sprechen(*a, **kw)
+
+    schnell, langsam = Rechner(0.0), Rechner(0.6)
+    schritte = []
+
+    async def fortschritt(anteil, text):
+        schritte.append((anteil, text))
+    plan = aus_text("Brief", ZEHN, SERENA)
+    werk = Werk(TonHier(), schnell, ersatzstimme=lambda: "aiden", plaetze=[schnell, langsam])
+    neu, gelegt = await werk.ausfuehren(plan, stimme=_stimme, speicher=tmp_path / "speicher", ziel=tmp_path / "e.wav",
+                                        format=ziel_format("vorlesen", "wav", "128k", None)[0], fortschritt=fortschritt,
+                                        pruefen=_nichts, komfort=1.15, hoechstens=1.5)
+    alle = [t for _, t in schnell.aufrufe + langsam.aufrufe]
+    assert sorted(alle) == sorted(a.text for a in plan.abschnitte)
+    assert len(schnell.aufrufe) > len(langsam.aufrufe) >= 1
+    assert [a.nr for a in neu.abschnitte] == list(range(1, 11)) and all(neu.stand(a) == "gesprochen" for a in neu.abschnitte)
+    anteile = [a for a, _ in schritte]
+    assert anteile == sorted(anteile) and schritte[0][1] == "Abschnitt 1 von 10"
+
+
+async def test_ein_fehler_beendet_alle_sprechplaetze(tmp_path):
+    class Kaputt(Schein):
+        async def sprechen(self, *a, **kw):
+            raise RuntimeError("kaputt")
+
+    class Endlos(Schein):
+        beendet = False
+
+        async def sprechen(self, *a, **kw):
+            try:
+                await asyncio.sleep(60)
+            finally:
+                self.beendet = True
+
+    endlos = Endlos()
+    werk = Werk(TonHier(), endlos, ersatzstimme=lambda: "aiden", plaetze=[endlos, Kaputt()])
+    with pytest.raises(RuntimeError, match="kaputt"):
+        await asyncio.wait_for(ausfuehren(werk, aus_text("Brief", ZEHN, SERENA), tmp_path), 20)
+    assert endlos.beendet

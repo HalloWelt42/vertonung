@@ -6,7 +6,8 @@ das Werk."""
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator, Callable
+import copy
+from collections.abc import AsyncIterator, Callable, Sequence
 from contextlib import aclosing
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -89,12 +90,31 @@ class Sprechdienst:
         """`namen` liefert die Kennungen der Dienste (aus den Einstellungen)."""
         self._ls = leitstelle
         self._namen = namen
+        self._rechner: tuple[str, ...] = ()
+
+    def mit_rechner(self, rechner: Sequence[str]) -> "Sprechdienst":
+        """Derselbe Sprechdienst als Sprechplatz: er wünscht sich die Rechner in dieser Reihenfolge. Ein Wunsch, keine
+        Bindung: fällt der erste aus oder ist er belegt und ein anderer frei, weicht die Leitstelle aus."""
+        neu = copy.copy(self)
+        neu._rechner = tuple(rechner)
+        return neu
 
     def _leitstelle(self) -> Leitstelle:
         ls = self._ls()
         if ls is None:
             raise KeineLeitstelle("Keine Leitstelle eingerichtet")
-        return ls
+        return ls.mit_vorgabe(lambda: (self._rechner, None)) if self._rechner else ls
+
+    async def rechner(self) -> list[str]:
+        """Kennungen der Rechner, die jetzt einen Sprechdienst der Aufträge ausführen könnten, geladene zuerst."""
+        namen = self._namen()
+        orte: dict[str, bool] = {}
+        for m in await self._leitstelle().modelle():
+            if m.id in (namen.fest, namen.klon) and not m.extern:
+                for o in m.orte:
+                    if o.nutzbar:
+                        orte[o.knoten] = orte.get(o.knoten, False) or o.zustand == "bereit"
+        return sorted(orte, key=lambda k: (not orte[k], k))
 
     async def katalog(self) -> list[str]:
         antwort = await self._leitstelle().dienst(self._namen().fest).json("GET", "/tts/voices", titel="Stimmen des Katalogs")

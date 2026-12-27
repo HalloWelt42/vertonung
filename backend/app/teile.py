@@ -8,12 +8,14 @@ import hashlib
 import logging
 import shutil
 
+from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING
 from uuid import UUID
 
 from appkern.anmeldung import Konto
 from appkern.app import Begleiter, Geruest
+from appkern.auftraege import Auftrag
 from appkern.einstellungen import Angebot, Option
 from appkern.kellerwolke import Kellerwolke, KellerwolkeFehler, NichtGefunden
 from appkern.leitstelle import LeitstellenFehler, hoeren
@@ -135,6 +137,13 @@ class Teile(Begleiter):
             shutil.rmtree(self.speicher(a.plan_id), ignore_errors=True)
         await self.dienstablage.austragen(a.auftrag_id)
 
+    async def dienst_fortsetzen(self, a: Ablage, *, von: str | None = None) -> Auftrag:
+        """Einen gescheiterten, abgebrochenen oder unterbrochenen Dienstauftrag weiterführen: Transkript, Übersetzung und
+        gesprochene Abschnitte gelten weiter, die Aufnahme bleibt dieselbe (TV-21)."""
+        neu = await self.geruest.auftraege.wiederholen(a.auftrag_id, von=von)
+        await self.dienstablage.uebergeben(a.auftrag_id, neu.id)
+        return neu
+
     async def _zahlen_nachrechnen(self) -> None:
         """Einmal nach dem Start: Einträge, deren Zahlen nach einer älteren Synthesefassung gerechnet sind, aus ihren
         Plänen nachrechnen (HELF-644). Was sich nicht lesen lässt (etwa eine geschlossene Anfrage), bleibt, wie es ist."""
@@ -191,13 +200,27 @@ class Teile(Begleiter):
     def einstellungen(self) -> AppEinstellungen:
         return self.geruest.einstellungen.stand
 
-    def werk(self, geduld: "Geduld | None" = None) -> Werk:
+    async def sprechplaetze(self) -> list[Sprechdienst]:
+        """Je Rechner mit Sprechdienst ein Sprechplatz, höchstens so viele wie eingestellt; jeder wünscht sich zuerst einen
+        anderen Rechner. Ohne Auskunft der Leitstelle bleibt es bei einem (das Sprechen selbst wartet dann geduldig)."""
+        try:
+            rechner = await self.dienst.rechner()
+        except (LeitstellenFehler, KeineLeitstelle):
+            rechner = []
+        anzahl = min(len(rechner), self.einstellungen.sprechplaetze)
+        if anzahl < 2:
+            return [self.dienst]
+        return [self.dienst.mit_rechner(rechner[i:] + rechner[:i]) for i in range(anzahl)]
+
+    def werk(self, geduld: "Geduld | None" = None, plaetze: Sequence[Sprechdienst] = ()) -> Werk:
         """Ein Werk mit den aktuellen Einstellungen (Ersatzstimme, Klonweg für fremde Sprachen); in einem Auftrag mit
-        `geduld` (Tondienst und Sprechen warten, solange die Leitstelle gerade nicht kann)."""
+        `geduld` (Tondienst und Sprechen warten, solange die Leitstelle gerade nicht kann) und seinen Sprechplätzen."""
         from .geduld import GeduldigesSprechen
         ton = geduld.ton(self.ton) if geduld else self.ton
-        dienst = GeduldigesSprechen(self.dienst, geduld) if geduld else self.dienst
-        return Werk(ton, dienst, ersatzstimme=lambda: self.einstellungen.ersatzstimme,
+
+        def wartend(d: Sprechdienst):
+            return GeduldigesSprechen(d, geduld) if geduld else d
+        return Werk(ton, wartend(self.dienst), plaetze=[wartend(d) for d in plaetze], ersatzstimme=lambda: self.einstellungen.ersatzstimme,
                     sprachfremd=lambda: self.einstellungen.klonen_sprachfremd)
 
     @property

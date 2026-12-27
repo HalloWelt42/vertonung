@@ -10,21 +10,29 @@ messen, blenden, stauchen, legen und kodieren macht die Tonarbeit im Tondienst a
 3. Genau einmal in das Zielformat schreiben, begrenzt auf GRENZE_PEGEL (die Mischung wird als Ganzes leiser, nie
    verzerrt), mit Wellenform.
 
-Abbrechen geht zwischen zwei Abschnitten; Gesprochenes bleibt im Zwischenspeicher, ein neuer Lauf spricht nur den Rest.
+Gesprochen wird aus einer gemeinsamen Schlange: je Sprechplatz (`plaetze`, meist einer je Rechner) nimmt ein Sprecher den
+nächsten Abschnitt, sobald er frei ist; wer schneller rechnet, macht von selbst mehr. Die Reihenfolge im Ergebnis bestimmt
+allein der Plan.
+
+Abbrechen geht zwischen zwei Abschnitten. Jeder fertige Abschnitt steht sofort vollständig im Zwischenspeicher (Ton und
+Bericht, `Fertiges`); nach Abbruch, Fehler oder Neustart spricht ein neuer Lauf nur den Rest (TV-21).
 """
 
 from __future__ import annotations
 
+import asyncio
 import tempfile
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+
+from pydantic import BaseModel, ValidationError
 
 from appkern.ton import (
     ARBEIT, Aufbereiten, Blenden, Gelegt, Lage, LautWahl, Legen, Messen, Stueck, Tonarbeit, Tonformat, wav,
 )
 
-from ..modell.plan import Bericht, Plan, StimmWahl
+from ..modell.plan import Abschnitt, Bericht, Plan, StimmWahl
 from ..saetze import stuecke
 from ..sprechen import Gewaehlt, Katalogstimme, Sprechdienst, mit_modus
 from .pruefen import befund
@@ -60,19 +68,28 @@ class Gesprochen:
     stuecke: int
 
 
+class Fertiges(BaseModel):
+    """Was neben einem fertig gesprochenen Abschnitt im Zwischenspeicher steht. Erst mit dieser Datei gilt er als
+    vollständig; sie entsteht nach dem Ton."""
+
+    bericht: Bericht
+
+
 class Werk:
     def __init__(self, ton: Tonarbeit, dienst: Sprechdienst, *, ersatzstimme: Callable[[], str],
-                 sprachfremd: Callable[[], str] = lambda: "icl") -> None:
+                 sprachfremd: Callable[[], str] = lambda: "icl", plaetze: Sequence[Sprechdienst] = ()) -> None:
+        """`plaetze`: die Sprechplätze, die einen Plan nebeneinander abarbeiten (ohne: nur `dienst`)."""
         self.ton = ton
         self.dienst = dienst
+        self.plaetze = tuple(plaetze) or (dienst,)
         self._ersatz = ersatzstimme
         self._sprachfremd = sprachfremd
 
-    async def _stueck(self, text: str, stimme: Gewaehlt, sprache: str, tempo: float, arbeit: Path, nr: int,
-                      titel: str) -> tuple[Gutes | None, int]:
+    async def _stueck(self, dienst: Sprechdienst, text: str, stimme: Gewaehlt, sprache: str, tempo: float, arbeit: Path,
+                      nr: int, titel: str) -> tuple[Gutes | None, int]:
         for versuch in range(1, VERSUCHE + 1):
             roh = arbeit / f"stueck-{nr}-{versuch}.wav"
-            await self.dienst.sprechen(text, stimme, sprache, tempo, roh, titel=titel)
+            await dienst.sprechen(text, stimme, sprache, tempo, roh, titel=titel)
             laut = (await self.ton.aufbereiten(roh, Aufbereiten(messen=Messen(laut=STILLE)), [],
                                                titel=f"{titel}, prüfen")).messwerte.laut
             # Die Prüfung beschreibt das ursprüngliche Sprechtempo. Gewolltes Beschleunigen ist kein Aussetzer.
@@ -81,18 +98,19 @@ class Werk:
         return None, VERSUCHE
 
     async def abschnitt_sprechen(self, text: str, stimme: Gewaehlt, sprache: str, tempo: float, ziel: Path, *,
-                                 titel: str = "") -> Gesprochen:
-        """Spricht `text` nach `ziel` (Format ABSCHNITT)."""
+                                 titel: str = "", dienst: Sprechdienst | None = None) -> Gesprochen:
+        """Spricht `text` nach `ziel` (Format ABSCHNITT), auf dem Sprechplatz `dienst`."""
+        dienst = dienst or self.dienst
         gute: list[Gutes] = []
         versuche, ersatz = 0, False
         with tempfile.TemporaryDirectory(prefix="vertonung-") as ordner:
             arbeit = Path(ordner)
             for nr, teil in enumerate(stuecke(text)):
-                g, n = await self._stueck(teil, stimme, sprache, tempo, arbeit, nr, titel)
+                g, n = await self._stueck(dienst, teil, stimme, sprache, tempo, arbeit, nr, titel)
                 versuche = max(versuche, n)
                 if g is None:
                     ersatz = True
-                    g, _ = await self._stueck(teil, Katalogstimme(self._ersatz()), sprache, tempo, arbeit, nr, titel)
+                    g, _ = await self._stueck(dienst, teil, Katalogstimme(self._ersatz()), sprache, tempo, arbeit, nr, titel)
                 if g is None:
                     raise RuntimeError(f"Auch die Ersatzstimme bleibt stumm: {teil[:60]}")
                 gute.append(g)
@@ -110,34 +128,76 @@ class Werk:
         Plans (je Abschnitt eine Datei)."""
         speicher.mkdir(parents=True, exist_ok=True)
         plan = plan.model_copy(deep=True)
-        gewaehlt: dict[str, Gewaehlt] = {}
         dateien: dict[int, Path] = {}
-        gesamt = len(plan.abschnitte)
-        for i, a in enumerate(plan.abschnitte):
-            await pruefen()
-            rolle = plan.rolle(a.rolle)
-            soll = a.soll(rolle, plan.sprache)
-            datei = abschnitt_datei(speicher, a.nr, soll)
-            if a.gesprochen_als == soll and datei.is_file():
-                dauer = wav.dauer(datei)
-            else:
-                await fortschritt(i / gesamt, f"Abschnitt {a.nr} von {gesamt}")
-                if rolle.stimme.schluessel not in gewaehlt:
-                    gewaehlt[rolle.stimme.schluessel] = await stimme(rolle.stimme)
-                wie = mit_modus(gewaehlt[rolle.stimme.schluessel], rolle.klonmodus, plan.sprache, self._sprachfremd())
-                g = await self.abschnitt_sprechen(a.gesprochen(plan.sprache), wie, plan.sprache, rolle.tempo, datei,
-                                                  titel=f"{plan.name}, Abschnitt {a.nr}")
-                # Frühere Fassungen bleiben erhalten. Eine neue Synthese ist keine Löschfreigabe für Nutzeraudio.
-                dauer = g.dauer_s
-                a.gesprochen_als, a.bericht = soll, Bericht(versuche=g.versuche, ersatz=g.ersatz, stuecke=g.stuecke)
-            dateien[a.nr] = datei
-            a.dauer_s = round(dauer, 3)
+        offen: list[tuple[Abschnitt, str]] = []
+        for a in plan.abschnitte:
+            soll = a.soll(plan.rolle(a.rolle), plan.sprache)
+            dateien[a.nr] = abschnitt_datei(speicher, a.nr, soll)
+            if not self._schon_da(a, soll, dateien[a.nr]):
+                offen.append((a, soll))
+        await self._schlange(plan, offen, dateien, stimme, fortschritt, pruefen)
+        for a in plan.abschnitte:
+            a.dauer_s = round(wav.dauer(dateien[a.nr]), 3)
         await fortschritt(1.0, "Fügen")
         auftrag = Legen(rate=RATE, lagen=self._lagen(plan, komfort, hoechstens), rand_ms=RAND_MS,
                         mindestens_s=(plan.quelle_dauer_s or 0.0) if plan.art == "zeitgenau" else 0.0,
                         spitze=GRENZE_PEGEL, format=format, endung=ziel.suffix.lower() or ".wav", wellenform=WELLENFORM)
         gelegt = await self.ton.legen([dateien[a.nr] for a in plan.abschnitte], auftrag, ziel, titel=f"{plan.name}, fügen")
         return plan, gelegt
+
+    @staticmethod
+    def _schon_da(a: Abschnitt, soll: str, datei: Path) -> bool:
+        """Liegt der Abschnitt schon fertig im Zwischenspeicher? Entweder weiß es der Plan, oder ein früherer Lauf, der
+        nicht bis zum Ende kam, hat ihn vollständig abgelegt; dann übernimmt der Plan dessen Bericht."""
+        if not datei.is_file():
+            return False
+        if a.gesprochen_als == soll:
+            return True
+        try:
+            fertig = Fertiges.model_validate_json(_beleg(datei).read_bytes())
+        except (OSError, ValidationError):
+            return False
+        a.gesprochen_als, a.bericht = soll, fertig.bericht
+        return True
+
+    async def _schlange(self, plan: Plan, offen: list[tuple[Abschnitt, str]], dateien: dict[int, Path],
+                        stimme: Callable[[StimmWahl], Awaitable[Gewaehlt]], fortschritt: Fortschritt, pruefen: Pruefen) -> None:
+        """Spricht alle offenen Abschnitte; jeder Sprechplatz holt sich den nächsten, sobald er frei ist. Der erste Fehler
+        und das Abbrechen beenden alle Plätze."""
+        if not offen:
+            return
+        wartend = iter(offen)
+        gesamt, fertig = len(plan.abschnitte), len(plan.abschnitte) - len(offen)
+        gewaehlt: dict[str, Gewaehlt] = {}
+        for wahl in {plan.rolle(a.rolle).stimme.schluessel: plan.rolle(a.rolle).stimme for a, _ in offen}.values():
+            gewaehlt[wahl.schluessel] = await stimme(wahl)
+        await fortschritt(fertig / gesamt, f"Abschnitt {fertig + 1} von {gesamt}")
+
+        async def platz(dienst: Sprechdienst) -> None:
+            nonlocal fertig
+            for a, soll in wartend:
+                await pruefen()
+                rolle = plan.rolle(a.rolle)
+                wie = mit_modus(gewaehlt[rolle.stimme.schluessel], rolle.klonmodus, plan.sprache, self._sprachfremd())
+                # Frühere Fassungen bleiben erhalten. Eine neue Synthese ist keine Löschfreigabe für Nutzeraudio.
+                datei = dateien[a.nr]
+                neu = datei.with_name(f"neu-{datei.name}")
+                g = await self.abschnitt_sprechen(a.gesprochen(plan.sprache), wie, plan.sprache, rolle.tempo, neu,
+                                                  titel=f"{plan.name}, Abschnitt {a.nr}", dienst=dienst)
+                a.gesprochen_als, a.bericht = soll, Bericht(versuche=g.versuche, ersatz=g.ersatz, stuecke=g.stuecke)
+                neu.replace(datei)
+                _beleg(datei).write_text(Fertiges(bericht=a.bericht).model_dump_json(), encoding="utf-8")
+                fertig += 1
+                if fertig < gesamt:
+                    await fortschritt(fertig / gesamt, f"Abschnitt {fertig + 1} von {gesamt}")
+
+        sprecher = [asyncio.create_task(platz(d)) for d in self.plaetze[:len(offen)]]
+        try:
+            await asyncio.gather(*sprecher)
+        finally:
+            for t in sprecher:
+                t.cancel()
+            await asyncio.gather(*sprecher, return_exceptions=True)
 
     def _lagen(self, plan: Plan, komfort: float, hoechstens: float) -> list[Lage]:
         """Wohin jeder Abschnitt kommt (Nummer der Datei wie die Abschnitte). Vorlesen und Dialog: hintereinander, nach
@@ -161,6 +221,11 @@ class Werk:
 def abschnitt_datei(speicher: Path, nr: int, soll: str) -> Path:
     """Gesprochener Abschnitt im Zwischenspeicher eines Plans, je Prüfsumme eine Datei."""
     return speicher / f"{nr:05d}-{soll}.{SPEICHERFASSUNG}.wav"
+
+
+def _beleg(datei: Path) -> Path:
+    """Der Bericht neben einem gesprochenen Abschnitt (`Fertiges`)."""
+    return datei.with_suffix(".json")
 
 
 def ziel_format(art: str, format: str, mp3_bitrate: str, quelle: Tonformat | None) -> tuple[Tonformat, str]:

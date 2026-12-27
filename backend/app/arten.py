@@ -131,7 +131,7 @@ async def plan_ausfuehren(teile: Teile, k: Kontext, plan_id: UUID, anfrage_id: U
             async def fortschritt(anteil: float, text: str) -> None:
                 await k.fortschritt(von + (bis - von) * anteil, text, phase="sprechen")
 
-            g, gelegt = await teile.werk(geduld).ausfuehren(p, stimme=teile.gewaehlt, speicher=teile.speicher(plan_id), ziel=ziel,
+            g, gelegt = await teile.werk(geduld, await teile.sprechplaetze()).ausfuehren(p, stimme=teile.gewaehlt, speicher=teile.speicher(plan_id), ziel=ziel,
                                                       format=format, fortschritt=fortschritt, pruefen=k.pruefen,
                                                       komfort=einst.komfort, hoechstens=einst.hoechstens)
             schluessel = {r.kennung: await teile.tempo_schluessel(r, p.sprache) for r in p.rollen}

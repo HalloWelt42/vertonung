@@ -61,6 +61,13 @@ class DienstAblage:
         await self.db.ausfuehren("UPDATE dienst_ablage SET transkription_anfrage = ? WHERE auftrag_id = ?",
                                  (auftrag, auftrag_id))
 
+    async def uebergeben(self, alt: str, neu: str) -> None:
+        """Ein Auftrag führt einen beendeten fort: Aufnahme, Plan und Transkript gehören jetzt ihm, die Frist beginnt neu.
+        Hat er sie schon, bleibt es dabei."""
+        frist = (datetime.now(UTC) + FRIST).isoformat()
+        await self.db.ausfuehren("UPDATE OR IGNORE dienst_ablage SET auftrag_id = ?, frist_bis = ? WHERE auftrag_id = ?",
+                                 (neu, frist, alt))
+
     async def eine(self, auftrag_id: str) -> Ablage | None:
         z = await self.db.zeile("SELECT * FROM dienst_ablage WHERE auftrag_id = ?", (auftrag_id,))
         return _ablage(z) if z else None
