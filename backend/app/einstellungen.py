@@ -82,6 +82,10 @@ class AppEinstellungen(TranskriptionsEinstellungen, Grundeinstellungen):
     sprecher_schneiden: bool = Field(True, title="An Sprecherwechseln schneiden", json_schema_extra=ZEITGENAU,
                                      description="Kommt ein Video ohne Sprecher, erkennt die Vertonung sie vorher selbst. "
                                                  "Jeder antwortet dann zu seiner Zeit. Kostet etwas Rechenzeit.")
+    schneiden_dienst: str = Field("klangwerk-hoeren-moss", title="Sprecher zum Schneiden aus", json_schema_extra=ZEITGENAU,
+                                  description="Sagt der Vertonung, wer wann spricht. MOSS hört auch kurze Antworten heraus "
+                                              "(Messung 27.12.2026). Läuft der Dienst nicht, gilt der Dienst für die "
+                                              "Sprechertrennung aus dem Bereich Sprecher.")
     hoechstens: float = Field(1.5, ge=1.0, le=2.0, title="Stauchen höchstens",
                               json_schema_extra={**ZEITGENAU, "schritt": 0.05, "einheit": "fach"},
                               description="Schneller wird nie gesprochen; was dann noch fehlt, wird nach hinten geschoben. "

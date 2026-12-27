@@ -113,8 +113,8 @@ async def sprecher_erkennen_lassen(teile: Teile, k: Kontext, transkript_id: UUID
     er, geht die Vertonung mit den Abschnitten weiter, wie sie kamen; das steht im Protokoll."""
     geruest = teile.geruest
     if not k.zwischenstand.get("sprecher"):
-        neu = await geruest.auftraege.einreihen("sprecher_erkennen", SprecherEingabe(transkript_id=transkript_id, weg="trennung", von=von),
-                                                titel=name)
+        neu = await geruest.auftraege.einreihen("sprecher_erkennen", SprecherEingabe(
+            transkript_id=transkript_id, weg="trennung", trenndienst=teile.einstellungen.schneiden_dienst or None, von=von), titel=name)
         await k.merken(sprecher=neu.id)
     a = await _abwarten(teile, k, k.zwischenstand["sprecher"], takt_s)
     if a.zustand != "fertig":
@@ -137,7 +137,8 @@ async def dienst_ausfuehren(teile: Teile, k: Kontext) -> dict:
     if text is None:
         eingabe = TranskribierenEingabe(quelle_id=haupt.id, name=e.name, sprache=e.ausgangssprache or "auto", von=e.von,
                                         # Originalstimmen brauchen Sprecher und Wortzeiten, der Schnitt die Sprecher
-                                        sprecher="trennung" if e.stimmen == "original" or schneiden else None)
+                                        sprecher="trennung" if e.stimmen == "original" or schneiden else None,
+                                        trenndienst=teile.einstellungen.schneiden_dienst or None)
         await transkribieren_lassen(teile, k, eingabe, e.name)
         text = next((b for b in await kw.begleiter(haupt.id) if b.rolle in TEXTROLLEN), None)
         if text is None:

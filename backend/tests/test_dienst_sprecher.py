@@ -65,6 +65,21 @@ async def test_jeder_antwortet_zu_seiner_zeit(tmp_path: Path):
                                            "DE: This is ginger. It is raw."]
     assert [x["sprecher"] for x in saetze] == ["Sprecher 1", "Sprecher 2", "Sprecher 1", "Sprecher 2"]
     assert [x["start"] for x in saetze] == pytest.approx([0.5, 3.0, 6.4, 11.0], abs=0.05)
+    assert schein.getrennt == ["klangwerk-hoeren-moss"]
+
+
+async def test_faellt_der_dienst_aus_trennt_der_eingestellte(tmp_path: Path):
+    schein = ScheinLeitstelle()
+    schein.wechsel, schein.trennt_nicht = WECHSEL, {"klangwerk-hoeren-moss"}
+    saetze = await vertonen(tmp_path, schein)
+    assert schein.getrennt == ["klangwerk-hoeren-moss", "klangwerk-trennen"]
+    assert [x["sprecher"] for x in saetze] == ["Sprecher 1", "Sprecher 2", "Sprecher 1", "Sprecher 2"]
+
+
+async def test_trennt_keiner_laeuft_die_vertonung_trotzdem(tmp_path: Path):
+    schein = ScheinLeitstelle()
+    schein.wechsel, schein.trennt_nicht = WECHSEL, {"klangwerk-hoeren-moss", "klangwerk-trennen"}
+    assert len(await vertonen(tmp_path, schein)) == 2
 
 
 async def test_abgeschaltet_bleiben_die_abschnitte_wie_sie_kamen(tmp_path: Path):
@@ -72,3 +87,4 @@ async def test_abgeschaltet_bleiben_die_abschnitte_wie_sie_kamen(tmp_path: Path)
     schein.wechsel = WECHSEL
     saetze = await vertonen(tmp_path, schein, {"sprecher_schneiden": False})
     assert [x["text"] for x in saetze] == ["DE: What is in here? I do not know. Why did you mix it?", "DE: This is ginger. It is raw."]
+    assert schein.getrennt == []

@@ -211,8 +211,25 @@ K3, 18 Untertitel ohne Sprecher und Wortzeiten, übersetzt mit Qwen3-next 80B. D
 | dazu bis 0,8 s später beginnen | 33 | 2 | 0 | 1,12 | 0,75 s |
 
 - Satzgrenzen ohne Wortzeiten: nach Zeichenzahl auf die Sprechzeit verteilt und auf den Sprecherwechsel gerückt. Gegen die
-  Wortzeiten von Whisper im Mittel (Median) 0,38 s daneben, 69 von 79 Sätzen beim richtigen Sprecher.
+  Wortzeiten von Whisper im Mittel (Median) 0,38 s daneben; 69 von 79 Sätzen bekamen denselben Sprecher wie mit Wortzeiten
+  (beides mit pyannote, also kein Beleg für den richtigen Sprecher).
 - Feiner schneiden allein macht das Stauchen schlimmer: kurze Antworten haben kaum Platz. Erst das spätere Beginnen des
   nächsten (nur wenn der Luft hat) löst es.
 - Übersetzt wird auf normales Tempo (vorher auf das 1,15-fache), knapper gefasst ab dem 1,15-fachen (vorher 1,5).
 - Sätze in einer dritten Sprache ließ das Modell trotz Anweisung stehen; sie werden jetzt erkannt und nachübersetzt.
+
+### Wer trennt: pyannote oder MOSS (27.12.2026)
+
+pyannote gab der zweiten Stimme in K3 je nach Tonfassung 31, 9 oder 7 s; im Betrieb fand es nur eine, geteilt wurde
+nichts. Vergleich an 7 Videos (je höchstens 220 s, Ton unverändert aus dem Video), 281 Sätze von Hand nach dem gelesenen
+Dialog zugeordnet, danach das vorhandene Zusammenlegen ab 60 %:
+
+| | pyannote 3.1 | MOSS-Transcribe-Diarize 0.9B |
+|---|---|---|
+| Sätze beim richtigen Sprecher | 252 von 281 | 270 von 281 |
+| Sätze der Nebensprecher getrennt | 34 von 61 | 55 von 61 |
+| Rechenzeit je Video | rund 4,5 s | 24 bis 30 s |
+
+- MOSS macht aus einer Person gern zwei (ohne Zusammenlegen 255 von 281). 50 bis 70 % sind gleich gut, ab 80 % schlechter.
+- Zum Schneiden gilt deshalb MOSS (`schneiden_dienst`), pyannote springt ein, wenn es scheitert. Transkripte behalten ihre
+  eigene Wahl (`dienst_trennen`): Lange Aufnahmen sind mit MOSS noch nicht verglichen.

@@ -90,6 +90,7 @@ class Teile(Begleiter):
         geruest.einstellungen.anbieten("dienst_klonen", geruest.leitstelle_angebot("stimme_klonen"))
         geruest.einstellungen.anbieten("dienst_klonen_laufend", geruest.leitstelle_angebot("stimme_klonen"))
         geruest.einstellungen.anbieten("dienst_hoeren", geruest.leitstelle_angebot("hoeren"))
+        geruest.einstellungen.anbieten("schneiden_dienst", geruest.leitstelle_angebot("sprecher_trennen"))
         geruest.einstellungen.anbieten("dienst_ton", geruest.leitstelle_angebot("ton"))
         geruest.einstellungen.anbieten("stimme_vorgabe", self.katalog_angebot)
         geruest.einstellungen.anbieten("ersatzstimme", self.katalog_angebot)

@@ -69,6 +69,8 @@ class ScheinLeitstelle:
         self.kann_laufend = True                       # False: ein Klangwerk, das laufenden Ton noch nicht kennt
         self.stroeme: dict[str, bytes] = {}
         self.wechsel: list[tuple[float, float, str]] = []      # wer wann spricht (Sprechertrennung)
+        self.getrennt: list[str] = []                  # welcher Dienst je Sprechertrennung gefragt war
+        self.trennt_nicht: set[str] = set()            # diese Dienste scheitern beim Trennen
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         if request.url.path == "/v1/chat/completions":          # Sprachmodell: übersetzt mit "DE: " davor
@@ -110,6 +112,9 @@ class ScheinLeitstelle:
         if rest.startswith("tts/strom/") and (roh := self.stroeme.pop(rest.rsplit("/", 1)[1], None)) is not None:
             return httpx.Response(200, stream=Haeppchen(roh), headers={"content-type": "audio/wav"})
         if rest == "speaker/diarize":
+            self.getrennt.append(m.group(1))
+            if m.group(1) in self.trennt_nicht:
+                return httpx.Response(422, json={"detail": "Trenndienst lehnt ab"})
             return httpx.Response(200, json={"turns": [{"start": a, "end": b, "speaker": w} for a, b, w in self.wechsel]})
         if rest == "speaker/embed":
             zeiten = json.loads(re.search(r'name="segments"\r\n\r\n(.*?)\r\n--', request.content.decode("latin-1"), re.S).group(1))

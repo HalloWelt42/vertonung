@@ -57,6 +57,7 @@ def teile(auftraege: Auftraege):
     async def merken(auftrag, transkription):
         gemerkt.append((auftrag, transkription))
     return SimpleNamespace(geruest=SimpleNamespace(auftraege=auftraege), gemerkt=gemerkt,
+                           einstellungen=SimpleNamespace(schneiden_dienst="klangwerk-hoeren-moss"),
                            dienstablage=SimpleNamespace(transkription_merken=merken))
 
 

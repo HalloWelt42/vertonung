@@ -39,7 +39,7 @@ from pydantic import BaseModel, Field, model_validator
 from appkern.anfragen import AnfrageEingabe, Angebot
 from appkern.auftraege import Art, AuftragAbgebrochen, Kontext, Phase
 from appkern.kellerwolke import Aktion, Kellerwolke, KellerwolkeFehler, Knoten, StandVeraltet
-from appkern.leitstelle import WARTEN_BEI, DienstFehler, DienstWeg, Halt, NichtErreichbar, NichtGefunden
+from appkern.leitstelle import WARTEN_BEI, DienstFehler, DienstWeg, Halt, NichtErlaubt, NichtErreichbar, NichtGefunden, Ungueltig
 from appkern.leitstelle import geduldig as leitstelle_geduldig
 
 from . import auswertung, export, gespraech, korrektur
@@ -300,37 +300,48 @@ def arten(teile: Teile) -> list[Art]:
             stueck.unlink(missing_ok=True)
         return aus
 
+    async def trennen_lassen(k: Kontext, wav: Path, dienste: list[str], anzahl: int | None, titel: str,
+                             sprache: str | None) -> tuple[list[Wechsel] | None, str]:
+        """Wer spricht wann, vom ersten der `dienste`, der antwortet und Sprecher nennt, und welcher es war. Jeder Ausfall
+        steht im Protokoll; nennt keiner Sprecher, bleibt None (dann wird nach Stimmen gruppiert)."""
+        await k.fortschritt(None, "Sprechertrennung", phase="sprecher")
+        for dienst in dienste:
+            try:
+                wechsel = await geduldig(k, lambda d=dienst: teile.klangwerk.trennen(
+                    wav, anzahl=anzahl, zugang=teile.einstellungen.trennen_zugang.get_secret_value(), titel=titel,
+                    prioritaet="hintergrund", dienst=d, sprache=sprache), "Sprechertrennung", warten_bei=(Halt,))
+            except (DienstWeg, DienstFehler, NichtErlaubt, NichtGefunden, NichtErreichbar, Ungueltig) as f:
+                await g.protokoll.eintragen("sprecher.ohne_trennung", f"{titel}: {dienst}: {f.meldung}", stufe="warnung",
+                                            bezug_art="auftrag", bezug_name=titel)
+                continue
+            if wechsel:
+                return wechsel, dienst
+        await k.fortschritt(None, "Sprechertrennung nicht verfügbar; gruppiere nach Stimmen")
+        return None, dienste[-1]
+
     async def sprecher_bestimmen(k: Kontext, wav: Path, ordner: Path, segmente: list[Segment],
                                  abdruecke: list[list[float] | None], anzahl: int | None, titel: str, trennung: bool,
                                  plan: list[Abschnitt], trenndienst: str | None = None, hoerdienst: str | None = None,
                                  vom_hoerdienst: list[Wechsel] | None = None, sprache: str | None = None):
         """Nur auf ausdrücklichen Wunsch: ohne `trennung` gruppiert sie die Stimmabdrücke. Mit `trennung` trennt der
         gewählte Dienst (`trenndienst`, sonst der eingestellte); ist es der Hördienst selbst und nennt er Sprecher
-        (`vom_hoerdienst`), gelten seine ohne zweiten Lauf. Scheitert die Trennung, wird gruppiert (mit Warnung). Die
-        Segmente werden an den Sprecherwechseln geteilt und ihre Abdrücke neu bestimmt (sonst mischen lange Segmente
-        zwei Stimmen). Liefert Segmente, Sprecher und woher sie kommen (`ErzeugtMit.sprecher_aus`)."""
+        (`vom_hoerdienst`), gelten seine ohne zweiten Lauf. Scheitert ein gewählter Dienst, trennt der eingestellte;
+        scheitert auch der, wird gruppiert (jeweils mit Warnung). Die Segmente werden an den Sprecherwechseln geteilt
+        und ihre Abdrücke neu bestimmt (sonst mischen lange Segmente zwei Stimmen). Liefert Segmente, Sprecher und woher sie kommen (`ErzeugtMit.sprecher_aus`)."""
         e = teile.einstellungen
         wechsel: list[Wechsel] | None = None
         herkunft = SPRECHER_STIMMEN
         if trennung:
             dienst = trenndienst or e.dienst_trennen
-            if dienst == hoerdienst:
+            if dienst != hoerdienst:
+                wechsel, dienst = await trennen_lassen(k, wav, list(dict.fromkeys([dienst, e.dienst_trennen])), anzahl, titel, sprache)
+            else:
                 await k.fortschritt(None, "Sprecher aus dem Hördienst", phase="sprecher")
                 wechsel = vom_hoerdienst or None
                 if wechsel is None:
                     await g.protokoll.eintragen("sprecher.ohne_trennung", f"{titel}: der Hördienst nannte nicht in jedem "
                                                 "Abschnitt Sprecher", stufe="warnung", bezug_art="auftrag", bezug_name=titel)
                     await k.fortschritt(None, "Der Hördienst nannte keine Sprecher; gruppiere nach Stimmen")
-            else:
-                await k.fortschritt(None, "Sprechertrennung", phase="sprecher")
-                try:
-                    wechsel = await geduldig(k, lambda: teile.klangwerk.trennen(
-                        wav, anzahl=anzahl, zugang=e.trennen_zugang.get_secret_value(), titel=titel,
-                        prioritaet="hintergrund", dienst=dienst, sprache=sprache), "Sprechertrennung", warten_bei=(Halt,))
-                except (DienstWeg, DienstFehler, NichtGefunden, NichtErreichbar) as f:
-                    await g.protokoll.eintragen("sprecher.ohne_trennung", f"{titel}: {f.meldung}", stufe="warnung",
-                                                bezug_art="auftrag", bezug_name=titel)
-                    await k.fortschritt(None, "Sprechertrennung nicht verfügbar; gruppiere nach Stimmen")
             if wechsel:
                 herkunft = dienst
         if wechsel:
