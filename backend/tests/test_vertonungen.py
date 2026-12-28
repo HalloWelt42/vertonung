@@ -180,6 +180,16 @@ async def test_ausweis_nur_ueber_https(aufbau):
     assert set(tv.ausweise) == {"Bearer kw_app_x"}
 
 
+async def test_vertippte_adresse_legt_die_liste_nicht_lahm(aufbau):
+    teile, c, _ = aufbau
+    await eintragen(teile, "Brief", True)
+    teile.einstellungen.tubevault_adresse = "http://tube.test:80y"
+    s = (await c.get("/api/v1/vertonungen")).json()
+    assert [e["name"] for e in s["eintraege"]] == ["Brief"]
+    assert "Adresse" in next(q for q in s["quellen"] if q["kennung"] == "tubevault")["meldung"]
+    assert (await c.get("/api/v1/inhalt/videos/v1/bild")).status_code == 502
+
+
 async def test_nur_angemeldet(aufbau):
     _, c, _ = aufbau
     del c.headers["X-Kellerwolke-Sitzung"]

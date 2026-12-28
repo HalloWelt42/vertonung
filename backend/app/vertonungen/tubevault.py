@@ -113,6 +113,8 @@ class TubeVault:
             raise TubeVaultFehler("TubeVault ist nicht eingerichtet (Einstellungen, Verbindungen)")
         try:
             r = await (await self.client()).request(art, pfad, **mehr)
+        except httpx.InvalidURL as f:
+            raise TubeVaultFehler("Die Adresse von TubeVault stimmt nicht (Einstellungen, Verbindungen)") from f
         except httpx.HTTPError as f:
             raise TubeVaultFehler(f"TubeVault antwortet nicht ({type(f).__name__})") from f
         if r.status_code == 404:
@@ -129,10 +131,12 @@ class TubeVault:
         """Bild oder Ton zum Durchreichen, noch ungelesen; wer ihn holt, schließt ihn."""
         if not self.adresse:
             raise GibtEsNicht("TubeVault ist nicht eingerichtet")
-        client = await self.client()
         try:
+            client = await self.client()
             r = await client.send(client.build_request("GET", pfad, headers=kopf, timeout=httpx.Timeout(60.0, connect=5.0)),
                                   stream=True, follow_redirects=True)
+        except httpx.InvalidURL as f:
+            raise TubeVaultFehler("Die Adresse von TubeVault stimmt nicht (Einstellungen, Verbindungen)") from f
         except httpx.HTTPError as f:
             raise TubeVaultFehler(f"TubeVault antwortet nicht ({type(f).__name__})") from f
         if r.status_code >= 400 and r.status_code != 416:
