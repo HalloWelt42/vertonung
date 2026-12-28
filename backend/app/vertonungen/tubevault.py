@@ -79,19 +79,27 @@ class TubeVault:
         self.teile = teile
         self._transport = transport
         self._client: httpx.AsyncClient | None = None
-        self._stand: tuple[str, str] | None = None           # wofür der Client gebaut ist: Adresse und Zertifikatsstelle
+        self._stand: tuple[str, ...] | None = None           # wofür der Client gebaut ist: Adresse, Zertifikatsstelle, Schlüssel
 
     @property
     def adresse(self) -> str:
         return self.teile.einstellungen.tubevault_adresse.strip().rstrip("/")
 
+    @property
+    def _schluessel(self) -> str:
+        """Im Heimnetz steht TubeVault hinter der gemeinsamen Anmeldung. Programme weisen sich dort mit dem Schlüssel ihrer
+        App in der Kellerwolke aus; er geht nur über HTTPS hinaus."""
+        return self.teile.einstellungen.kellerwolke_schluessel.get_secret_value() if self.adresse.startswith("https://") else ""
+
     async def client(self) -> httpx.AsyncClient:
-        stand = (self.adresse, self.teile.einstellungen.ca_datei)
+        schluessel = self._schluessel
+        stand = (self.adresse, self.teile.einstellungen.ca_datei, schluessel)
         if self._client is None or self._stand != stand:
             await self.schliessen()
             transport = self._transport()
             pruefung = self.teile.geruest.tls_pruefung() if transport is None else True
-            self._client = httpx.AsyncClient(base_url=self.adresse, timeout=FRIST, verify=pruefung, transport=transport)
+            self._client = httpx.AsyncClient(base_url=self.adresse, timeout=FRIST, verify=pruefung, transport=transport,
+                                             headers={"Authorization": f"Bearer {schluessel}"} if schluessel else None)
             self._stand = stand
         return self._client
 

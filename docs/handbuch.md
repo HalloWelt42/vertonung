@@ -14,7 +14,7 @@ schluessel_orte:
   - "Pi: `{{wurzel}}/.env`, Modus 0600, für Werte, die nicht ins Repo gehören"
   - "Pi: `{{wurzel}}/zertifikate/`, Blattzertifikat mit Schlüssel aus der Hausstelle (vom Ausrollen)"
 einrichten: einrichten.sh
-stand: 2277b7d
+stand: 351aafa
 ---
 
 # Vertonung
@@ -133,6 +133,9 @@ wegen seiner kürzeren Dauer wiederholt oder durch eine andere Stimme ersetzt (H
 
 - Sprechen scheitert: die Leitstelle meldet keinen Sprechdienst (Klangwerk sprechen nicht gestartet, oder der Mac
   schläft); Aufträge warten über den Appkern und versuchen es erneut.
+- In der Liste fehlen die Videos aus [[TubeVault]]: in den Einstellungen unter Verbindungen steht keine Adresse, oder sie
+  antwortet nicht (Mehr, Verbindungen). Die Adresse mit https eintragen; durch die gemeinsame Anmeldung kommt die Vertonung
+  mit ihrem Schlüssel der [[Kellerwolke]].
 - Ein Dienstauftrag (etwa eine Nachvertonung aus [[TubeVault]]) endet vorzeitig: unter Aufträge wiederholen, oder dort, wo
   er bestellt wurde. Transkript, Übersetzung und schon gesprochene Abschnitte bleiben, es geht beim nächsten Abschnitt
   weiter (TV-21). Einen Neustart der Leitstelle wartet der Auftrag selbst ab.

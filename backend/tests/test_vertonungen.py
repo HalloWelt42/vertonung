@@ -30,6 +30,7 @@ class ScheinTubeVault:
     def __init__(self) -> None:
         self.verlangt: list[tuple[str, str, dict | None]] = []
         self.weg = False
+        self.ausweise: list[str | None] = []
         basis = {"channel_name": "Kanal", "duration": 600.0, "source_language": "en", "folder": "Kanal/v", "failure": None}
         self.videos = [
             {**basis, "video_id": "v2", "title": "Läuft gerade", "state": "working", "date": "2026-12-28 09:00:00", "tracks": [],
@@ -39,6 +40,7 @@ class ScheinTubeVault:
         ]
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
+        self.ausweise.append(request.headers.get("authorization"))
         if self.weg:
             raise httpx.ConnectError("aus")
         pfad, art = request.url.path, request.method
@@ -165,6 +167,17 @@ async def test_ohne_tubevault_bleiben_die_eigenen(aufbau):
     assert (await c.post("/api/v1/vertonungen/tubevault:v2/abbrechen")).status_code == 502
     teile.einstellungen.tubevault_adresse = ""
     assert [q["kennung"] for q in (await c.get("/api/v1/vertonungen")).json()["quellen"]] == ["eigen"]
+
+
+async def test_ausweis_nur_ueber_https(aufbau):
+    """Hinter der gemeinsamen Anmeldung weist sich die App mit ihrem Schlüssel aus, unverschlüsselt gibt sie ihn nie preis."""
+    teile, c, tv = aufbau
+    await c.get("/api/v1/vertonungen")
+    assert set(tv.ausweise) == {None}
+    teile.einstellungen.tubevault_adresse = "https://tube.test"
+    tv.ausweise.clear()
+    assert (await c.get("/api/v1/vertonungen")).json()["gesamt"] == 2
+    assert set(tv.ausweise) == {"Bearer kw_app_x"}
 
 
 async def test_nur_angemeldet(aufbau):
