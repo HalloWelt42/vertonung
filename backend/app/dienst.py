@@ -49,10 +49,11 @@ class DienstEingabe(BaseModel):
     name: str
     ausgangssprache: str | None = None
     sprache: str = "de"
-    stimme: StimmWahl | None = None             # eine Stimme für alle Sprecher (ohne: die Stimme ab Werk)
+    stimme: StimmWahl | None = None             # eine Stimme für alle Sprecher (ohne: die Standardstimme)
     stimmen: Literal["fest", "original"] = "fest"   # original: je Sprecher seine Stimme aus dem Video, `stimme` als Ersatz
     klonmodus: Klonmodus = "auto"               # für Messungen und Sonderfälle; auto entscheidet nach Sprache der Stimme
     format: Literal["wie_quelle", "m4a"] = "m4a"
+    hintergrund: bool | None = None             # Musik und Geräusche behalten; None: wie eingestellt
     von: str | None = None
 
 
@@ -168,7 +169,7 @@ async def dienst_ausfuehren(teile: Teile, k: Kontext) -> dict:
         dauer = haupt.felder.get("dauer_s")
         plan = planen.aus_segmenten(e.name, segmente, je_sprecher, stimme, quelle=Quelle(knoten_id=haupt.id, pfad=haupt.pfad, etag=haupt.etag),
                                     quelle_dauer_s=float(dauer) if isinstance(dauer, (int, float)) else None, sprache=e.sprache,
-                                    ziel=Ziel(format=e.format), ausgangssprache=ausgang)
+                                    ziel=Ziel(format=e.format, hintergrund=e.hintergrund), ausgangssprache=ausgang)
         for rolle in plan.rollen:
             rolle.klonmodus = e.klonmodus
         knoten = await plaene.speichern(haupt.id, plan)

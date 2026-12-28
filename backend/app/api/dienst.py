@@ -12,7 +12,7 @@ import shutil
 import uuid
 from typing import Literal
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, File, Form, HTTPException, Response, UploadFile
 from pydantic import BaseModel, TypeAdapter, ValidationError
 
 from appkern.anmeldung import Konto
@@ -23,6 +23,7 @@ from ..dienst import DienstEingabe, DienstSegment, Texte, ablegen, texte
 from ..modell.plan import Klonmodus, StimmWahl
 from ..dienstablage import Ablage
 from ..teile import Teile, rufende_app
+from ..zeitachse import Zeitachse
 
 SEGMENTE = TypeAdapter(list[DienstSegment])
 
@@ -32,6 +33,10 @@ def fremd(konto: Konto, a: Ablage) -> bool:
     Oberfläche sieht alle (HELF-78)."""
     app = rufende_app(konto)
     return app is not None and app != a.app
+
+
+def bekannt_oder(z: Zeitachse, bekannt: str) -> Zeitachse | Response:
+    return Response(status_code=304) if z.revision == bekannt else z
 
 
 class Abgeholt(BaseModel):
@@ -46,7 +51,7 @@ def router(teile: Teile) -> APIRouter:
     async def vertonen(datei: UploadFile = File(...), name: str = Form(..., max_length=200),
                        sprache: str = Form("de"), ausgangssprache: str | None = Form(None),
                        stimme: str | None = Form(None, description='JSON wie {"art": "katalog", "name": "<Name aus dem Katalog>"} '
-                                                                      'oder {"art": "klon", "knoten_id": "..."}; ohne: Stimme ab Werk'),
+                                                                      'oder {"art": "klon", "knoten_id": "..."}; ohne: die Standardstimme'),
                        segmente: str | None = Form(None, description="JSON-Liste mit start, ende, text, sprecher"),
                        format: Literal["wie_quelle", "m4a"] = Form("m4a"),
                        stimmen: Literal["fest", "original"] = Form("fest", description="original: je Sprecher seine Stimme "
@@ -56,6 +61,9 @@ def router(teile: Teile) -> APIRouter:
                                                                     "oder auto (nach Sprache der Stimme)"),
                        behalten: bool = Form(True, description="false: nach dem Abholen in den Papierkorb, spätestens "
                                                                "48 Stunden nach dem Hochladen"),
+                       hintergrund: bool | None = Form(None, description="Musik und Geräusche des Originals behalten; ohne: "
+                                                                         "wie hier eingestellt"),
+                       bezug: str | None = Form(None, max_length=200, description="Kennung beim Sender, etwa die des Videos"),
                        konto: Konto = g.pflicht) -> Auftrag:
         app = rufende_app(konto) or "Direkt"            # Ordner und Besitzer des Auftrags
         try:
@@ -78,9 +86,9 @@ def router(teile: Teile) -> APIRouter:
         finally:
             shutil.rmtree(ordner, ignore_errors=True)
         eingabe = DienstEingabe(haupt_id=haupt.id, name=name, ausgangssprache=ausgangssprache, sprache=sprache, stimme=wahl,
-                                stimmen=stimmen, klonmodus=klonmodus, format=format, von=von(konto))
+                                stimmen=stimmen, klonmodus=klonmodus, format=format, hintergrund=hintergrund, von=von(konto))
         auftrag = await g.auftraege.einreihen("dienst_vertonen", eingabe, titel=f"{name} ({app})")
-        await teile.dienstablage.eintragen(auftrag.id, haupt.id, app, behalten)
+        await teile.dienstablage.eintragen(auftrag.id, haupt.id, app, behalten, bezug)
         return auftrag
 
     @r.get("/dienst/{auftrag_id}/texte", response_model=Texte)
@@ -92,6 +100,17 @@ def router(teile: Teile) -> APIRouter:
         if a is None or fremd(konto, a):
             raise HTTPException(404, "Diesen Dienstauftrag gibt es nicht (mehr)")
         return await texte(teile, a, await g.auftraege.holen(auftrag_id))
+
+    @r.get("/dienst/{auftrag_id}/zeitachse", response_model=Zeitachse)
+    async def zeitachse_holen(auftrag_id: str, bekannt: str = "", konto: Konto = g.pflicht) -> Zeitachse | Response:
+        """Zum Zusehen: Hüllkurven, Sprecher und Sätze mit ihrer Lage, sobald der Text feststeht (vorher 404). Kennt der
+        Aufrufer die Revision schon (`bekannt`), kommt nur 304."""
+        a = await teile.dienstablage.eine(auftrag_id)
+        if a is None or fremd(konto, a):
+            raise HTTPException(404, "Diesen Dienstauftrag gibt es nicht (mehr)")
+        if a.plan_id is None:
+            raise HTTPException(404, "Noch keine Zeitachse, der Text entsteht gerade")
+        return bekannt_oder(await teile.zeitachse(a.plan_id), bekannt)
 
     @r.post("/dienst/{auftrag_id}/fortsetzen", response_model=Auftrag, status_code=201)
     async def fortsetzen(auftrag_id: str, konto: Konto = g.pflicht) -> Auftrag:

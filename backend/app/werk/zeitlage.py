@@ -31,6 +31,7 @@ class Lage:
     stauchung: float
     weg: Weg
     versatz_s: float
+    platz_s: float | None = None      # bis zur Grenze des Abschnitts; None: hinten offen
 
     def laenge(self, dauer_s: float) -> float:
         return dauer_s / self.stauchung
@@ -67,7 +68,8 @@ def legen(fenster: list[Fenster], *, quelle_ende: float | None = None, komfort: 
         versatz = round(beginn - f.start, 3)
         if versatz > 0.01:                    # später als in der Quelle: der vorige reichte hinein
             weg = "geschoben"
-        lagen.append(Lage(beginn=round(beginn, 3), stauchung=round(stauchung, 4), weg=weg, versatz_s=max(versatz, 0.0)))
+        lagen.append(Lage(beginn=round(beginn, 3), stauchung=round(stauchung, 4), weg=weg, versatz_s=max(versatz, 0.0),
+                          platz_s=round(max(verfuegbar, 0.0), 3) if math.isfinite(verfuegbar) else None))
         frei_ab = beginn + f.dauer_s / stauchung
     return lagen
 

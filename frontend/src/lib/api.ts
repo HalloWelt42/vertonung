@@ -1,7 +1,8 @@
 // Aufrufe der Schnittstelle der Vertonung (über `hole` der Schale: Anmeldung, Fehler, Verbindungsstand).
-import { abfrage, hochladen, hole, json, type Auftrag } from "appkern-oberflaeche";
+import { abfrage, ApiFehler, hochladen, hole, json, type Auftrag } from "appkern-oberflaeche";
 import type { Notiz, Notizfilter, NotizenSeite } from "./notiztypen";
 import type { Bereich, Plan, PlanAnlegen, PlanAntwort, Quellvorschau, Stimme, StimmAngaben, StimmBereich, Verzeichnis } from "./typen";
+import { dort, type Geaendert, type NeuVertonen, type Tonspur, type Vertonung, type VertonungenSeite, type Vertonwahl, type Zeitachse, type Zustand } from "./vertonungstypen";
 
 // Eine Datei aus der Kellerwolke (über eine Anfrage geöffnet): jeder Aufruf nennt die Anfrage.
 export type AnfrageId = string | null | undefined;
@@ -61,3 +62,32 @@ export const notizAendern = (id: string, a: { name?: string; ordner?: string }) 
   hole<Notiz>(`/notizen/${id}`, { method: "PATCH", ...json(a) });
 export const notizordnerAnlegen = (ordner: string) => hole<{ ordner: string }>("/notizen/ordner", { method: "POST", ...json({ ordner }) });
 export const notizordnerLoeschen = (ordner: string) => hole<void>(`/notizen/ordner${abfrage({ ordner })}`, { method: "DELETE" });
+
+// --- Alle Vertonungen, eigene und die der Videos ----------------------------------------------------------------
+
+const v = (id: string) => `/vertonungen/${encodeURIComponent(id)}`;
+const senden = (daten: unknown = {}) => ({ method: "POST", ...json(daten) });
+export const vertonungen = (o: { zustand?: Zustand | null; suche?: string; ab?: number; anzahl?: number }) => hole<VertonungenSeite>(`/vertonungen${abfrage(o)}`);
+export const vertonung = (id: string) => hole<Vertonung>(v(id));
+export const erledigen = (ids: string[], erledigt: boolean) => hole<Geaendert>("/vertonungen/erledigt", senden({ ids, erledigt }));
+export const vertonungenLoeschen = (ids: string[]) => hole<Geaendert>("/vertonungen/loeschen", senden({ ids }));
+export const neuVertonen = (id: string, wunsch: NeuVertonen) => hole<Vertonung>(`${v(id)}/neu`, senden(wunsch));
+export const erneutVersuchen = (id: string) => hole<Vertonung>(`${v(id)}/erneut`, senden());
+export const laufAbbrechen = (id: string) => hole<void>(`${v(id)}/abbrechen`, senden());
+export const vertonwahl = (id: string) => hole<Vertonwahl>(`${v(id)}/auswahl`);
+export const spurLoeschen = (id: string, spur: string) => hole<void>(`${v(id)}/spuren/${spur}`, { method: "DELETE" });
+export const spurAlsStandard = (id: string, spur: string) => hole<Vertonung>(`${v(id)}/spuren/${spur}/standard`, senden());
+export const quelleAnhalten = (quelle: string, angehalten: boolean) => hole<void>(`/quellen/${quelle}/anhalten`, senden({ angehalten }));
+/** null: es gibt noch keine; "gleich": seit `bekannt` hat sich nichts geändert */
+export async function zeitachse(id: string, bekannt = ""): Promise<Zeitachse | null | "gleich"> {
+  try {
+    return await hole<Zeitachse | null>(`${v(id)}/zeitachse${abfrage({ bekannt })}`);
+  } catch (f) {
+    if (f instanceof ApiFehler && f.status === 304) return "gleich";
+    throw f;
+  }
+}
+export const bildAdresse = (video: string) => `/api/v1/inhalt/videos/${video}/bild`;
+export const filmAdresse = (video: string) => `/api/v1/inhalt/videos/${video}/film`;
+export const spurAdresse = (e: Vertonung, s: Tonspur) => e.plan_id ? ergebnisAdresse(e.plan_id, e.anfrage_id, s.datum)
+  : `/api/v1/inhalt/videos/${dort(e)}/spuren/${s.id}`;

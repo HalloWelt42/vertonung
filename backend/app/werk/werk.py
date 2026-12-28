@@ -26,10 +26,10 @@ from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, Field, ValidationError
 
 from appkern.ton import (
-    ARBEIT, Aufbereiten, Blenden, Gelegt, Lage, LautWahl, Legen, Messen, Stueck, Tonarbeit, Tonformat, wav,
+    ARBEIT, Aufbereiten, Blenden, Gelegt, Lage, LautWahl, Legen, Messen, Pegelverlauf, Stueck, Tonarbeit, Tonformat, wav,
 )
 
 from ..modell.plan import Abschnitt, Bericht, Plan, StimmWahl
@@ -47,6 +47,7 @@ STILLE = LautWahl(rate=RATE, schwelle_db=-45.0, rand_ms=40)      # Stille an den
 ABSCHNITT = Tonformat(rate=RATE, kanaele=1, kodierung="pcm_s16le")   # Zwischenspeicher: im Browser direkt spielbar
 SPEICHERFASSUNG = "s16"        # steht im Namen jeder Datei des Zwischenspeichers (ältere Fassungen gelten nicht)
 WELLENFORM = 400
+WELLE_MS = 100                 # Rahmen der Hüllkurve eines Abschnitts (für die Zeitachse)
 
 Fortschritt = Callable[[float, str], Awaitable[None]]
 Pruefen = Callable[[], Awaitable[None]]
@@ -57,6 +58,7 @@ class Gutes:
     datei: Path
     von_s: float
     bis_s: float
+    welle: list[int]           # Hüllkurve der lauten Spanne, je WELLE_MS ein Wert von 0 bis 100
 
 
 @dataclass
@@ -66,6 +68,7 @@ class Gesprochen:
     versuche: int
     ersatz: bool
     stuecke: int
+    welle: list[int]
 
 
 class Fertiges(BaseModel):
@@ -73,6 +76,14 @@ class Fertiges(BaseModel):
     vollständig; sie entsteht nach dem Ton."""
 
     bericht: Bericht
+    welle: list[int] = Field(default_factory=list)      # Hüllkurve, je WELLE_MS ein Wert; ältere haben keine
+
+
+def _welle(pegel: Pegelverlauf | None, von_s: float, bis_s: float) -> list[int]:
+    if pegel is None:
+        return []
+    je_s = 1000 / pegel.rahmen_ms
+    return [min(100, round(w * 100)) for w in pegel.spitze[int(von_s * je_s):max(int(bis_s * je_s), int(von_s * je_s) + 1)]]
 
 
 class Werk:
@@ -90,11 +101,12 @@ class Werk:
         for versuch in range(1, VERSUCHE + 1):
             roh = arbeit / f"stueck-{nr}-{versuch}.wav"
             await dienst.sprechen(text, stimme, sprache, tempo, roh, titel=titel)
-            laut = (await self.ton.aufbereiten(roh, Aufbereiten(messen=Messen(laut=STILLE)), [],
-                                               titel=f"{titel}, prüfen")).messwerte.laut
+            werte = (await self.ton.aufbereiten(roh, Aufbereiten(messen=Messen(laut=STILLE, pegel_ms=WELLE_MS)), [],
+                                                titel=f"{titel}, prüfen")).messwerte
+            laut = werte.laut
             # Die Prüfung beschreibt das ursprüngliche Sprechtempo. Gewolltes Beschleunigen ist kein Aussetzer.
             if laut is not None and befund(text, laut.dauer_s * tempo, laut.spitze) == "gut":
-                return Gutes(roh, laut.von_s, laut.bis_s), versuch
+                return Gutes(roh, laut.von_s, laut.bis_s, _welle(werte.pegel, laut.von_s, laut.bis_s)), versuch
         return None, VERSUCHE
 
     async def abschnitt_sprechen(self, text: str, stimme: Gewaehlt, sprache: str, tempo: float, ziel: Path, *,
@@ -118,7 +130,8 @@ class Werk:
                                        Blenden(rate=RATE, blende_ms=BLENDE_MS, format=ABSCHNITT,
                                                stuecke=[Stueck(datei=i, von_s=g.von_s, bis_s=g.bis_s) for i, g in enumerate(gute)]),
                                        ziel, titel=f"{titel}, blenden")
-        return Gesprochen(datei=ziel, dauer_s=d.dauer_s, versuche=versuche, ersatz=ersatz, stuecke=len(gute))
+        return Gesprochen(datei=ziel, dauer_s=d.dauer_s, versuche=versuche, ersatz=ersatz, stuecke=len(gute),
+                          welle=[w for g in gute for w in g.welle])
 
     async def ausfuehren(self, plan: Plan, *, stimme: Callable[[StimmWahl], Awaitable[Gewaehlt]], speicher: Path,
                          ziel: Path, format: Tonformat, fortschritt: Fortschritt, pruefen: Pruefen,
@@ -154,7 +167,7 @@ class Werk:
         if a.gesprochen_als == soll:
             return True
         try:
-            fertig = Fertiges.model_validate_json(_beleg(datei).read_bytes())
+            fertig = Fertiges.model_validate_json(beleg_datei(datei).read_bytes())
         except (OSError, ValidationError):
             return False
         a.gesprochen_als, a.bericht = soll, fertig.bericht
@@ -186,7 +199,7 @@ class Werk:
                                                   titel=f"{plan.name}, Abschnitt {a.nr}", dienst=dienst)
                 a.gesprochen_als, a.bericht = soll, Bericht(versuche=g.versuche, ersatz=g.ersatz, stuecke=g.stuecke)
                 neu.replace(datei)
-                _beleg(datei).write_text(Fertiges(bericht=a.bericht).model_dump_json(), encoding="utf-8")
+                beleg_datei(datei).write_text(Fertiges(bericht=a.bericht, welle=g.welle).model_dump_json(), encoding="utf-8")
                 fertig += 1
                 if fertig < gesamt:
                     await fortschritt(fertig / gesamt, f"Abschnitt {fertig + 1} von {gesamt}")
@@ -223,7 +236,7 @@ def abschnitt_datei(speicher: Path, nr: int, soll: str) -> Path:
     return speicher / f"{nr:05d}-{soll}.{SPEICHERFASSUNG}.wav"
 
 
-def _beleg(datei: Path) -> Path:
+def beleg_datei(datei: Path) -> Path:
     """Der Bericht neben einem gesprochenen Abschnitt (`Fertiges`)."""
     return datei.with_suffix(".json")
 

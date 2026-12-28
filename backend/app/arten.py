@@ -8,6 +8,7 @@ vertonen    Einen Plan mit dem Werk ausführen: erst übersetzen, was sich im Or
 
 from __future__ import annotations
 
+import asyncio
 import shutil
 from datetime import UTC, datetime
 from pathlib import Path
@@ -24,7 +25,8 @@ from .modell.plan import Ergebnis, Plan
 from .sprechen import KeineLeitstelle
 from .teile import Teile
 from .dienst import DienstEingabe, dienst_ausfuehren
-from . import aussprache, beschreiben, hintergrund
+from . import aussprache, beschreiben, hintergrund, zeitachse
+from .fassung import FASSUNG
 from .tempo import Probe
 from .uebersetzen import knapper_fassen, plan_uebersetzen, zu_lang
 from .werk.werk import RATE, ziel_format
@@ -88,7 +90,8 @@ def uebertragen(ziel: Plan, gelaufen: Plan) -> Plan:
 
 
 async def hintergrund_unterlegen(teile: Teile, k: Kontext, kw: Kellerwolke, haupt_id: UUID, plan_id: UUID, name: str, ordner: Path,
-                                 geduld: Geduld, ton: Tonarbeit, stimme: Path, ziel: Path, format: Tonformat) -> Gelegt | None:
+                                 geduld: Geduld, ton: Tonarbeit, stimme: Path, ziel: Path, format: Tonformat,
+                                 dauer_s: float | None) -> Gelegt | None:
     """Musik und Geräusche der Aufnahme unter die fertige Stimme. Fällt das Trennen aus, bleibt es bei der Stimme allein: die
     Vertonung wird fertig, der Ausfall steht im Protokoll."""
     einst = teile.einstellungen
@@ -96,6 +99,9 @@ async def hintergrund_unterlegen(teile: Teile, k: Kontext, kw: Kellerwolke, haup
     try:
         teil = await hintergrund.abtrennen(teile.geruest.leitstelle, kw, haupt_id, einst.dienst_hintergrund, teile.speicher(plan_id),
                                            ordner, geduld, titel=f"{name}, Stimme entfernen")
+        if teil[0].hoerbar:
+            await zeitachse.huelle_messen(ton, teil[1], teile.speicher(plan_id), "hintergrund", quelle=teil[0].quelle,
+                                          dauer_s=dauer_s, titel=f"{name}, Hüllkurve")
     except hintergrund.AUSFALL as f:
         teil = None
         await teile.geruest.protokoll.eintragen("vertonen.ohne_hintergrund", f"{name}: {f.meldung}", stufe="warnung",
@@ -113,6 +119,7 @@ async def plan_ausfuehren(teile: Teile, k: Kontext, plan_id: UUID, anfrage_id: U
     ordner.mkdir(parents=True, exist_ok=True)
     geduld = Geduld.fuer(k)
     ton = geduld.ton(teile.ton)
+    huelle: asyncio.Task | None = None          # die Hüllkurve der Aufnahme entsteht nebenher, zum Zusehen
     try:
         await k.fortschritt(0.0, "Vorbereiten", phase="vorbereiten")
         plan, knoten = await plaene.lesen(plan_id)
@@ -120,6 +127,9 @@ async def plan_ausfuehren(teile: Teile, k: Kontext, plan_id: UUID, anfrage_id: U
         if haupt_id is None:
             raise ValueError("Der Plan gehört zu keiner Datei")
         ls = teile.geruest.leitstelle
+        if plan.art == "zeitgenau":
+            huelle = asyncio.create_task(zeitachse.original_messen(
+                teile.ton, kw, haupt_id, teile.speicher(plan_id), ordner, plan.quelle_dauer_s, f"{plan.name}, Hüllkurve"))
         if plan.zu_uebersetzen():
             if ls is None:
                 raise KeineLeitstelle("Zum Übersetzen braucht die Vertonung die Leitstelle")
@@ -144,7 +154,8 @@ async def plan_ausfuehren(teile: Teile, k: Kontext, plan_id: UUID, anfrage_id: U
             plan.quelle_dauer_s = plan.quelle_dauer_s or dauer
         format, endung = ziel_format(plan.art, plan.ziel.format, einst.mp3_bitrate, quelle)
         ziel = ordner / f"ergebnis{endung}"
-        behalten = plan.art == "zeitgenau" and einst.hintergrund_behalten and ls is not None
+        gewuenscht = einst.hintergrund_behalten if plan.ziel.hintergrund is None else plan.ziel.hintergrund
+        behalten = plan.art == "zeitgenau" and gewuenscht and ls is not None
         # Mit Hintergrund entsteht zuerst die Stimme allein, verlustfrei; ins Zielformat geht es genau einmal, beim Mischen
         stimme = ordner / "stimme.wav" if behalten else ziel
         stimmformat = STIMMFORMAT if behalten else format
@@ -178,9 +189,9 @@ async def plan_ausfuehren(teile: Teile, k: Kontext, plan_id: UUID, anfrage_id: U
             await k.fortschritt(0.91, "Aussprache prüfen", phase="sprechen")
             await aussprache.pruefen(gelaufen, stimme, gelegt.datei.dauer_s, ordner / "aussprache", ton,
                                      lambda d, s: geduld(lambda: teile.hoeren_woerter(d, s), "Hören"))
-        if behalten:
-            gelegt = await hintergrund_unterlegen(teile, k, kw, haupt_id, plan_id, gelaufen.name, ordner, geduld, ton, stimme, ziel,
-                                                  format) or gelegt
+        gemischt = await hintergrund_unterlegen(teile, k, kw, haupt_id, plan_id, gelaufen.name, ordner, geduld, ton, stimme, ziel,
+                                                format, gelaufen.quelle_dauer_s) if behalten else None
+        gelegt = gemischt or gelegt
         await k.fortschritt(0.97, "Ablegen", phase="ablegen")
         erg = await plaene.ergebnis_ablegen(haupt_id, ziel)
         dauer_s = round(gelegt.datei.dauer_s, 2)
@@ -199,11 +210,16 @@ async def plan_ausfuehren(teile: Teile, k: Kontext, plan_id: UUID, anfrage_id: U
             raise StandVeraltet("Der Plan ändert sich laufend; das Ergebnis liegt neben der Datei")
         haupt = await kw.knoten(haupt_id)
         await teile.verzeichnis.eintragen(gelaufen, neu_knoten.id, haupt_id, haupt.pfad,
-                                          await teile.stimmen_namen([r.stimme for r in gelaufen.rollen]), anfrage_id)
+                                          await teile.stimmen_namen([r.stimme for r in gelaufen.rollen]), anfrage_id,
+                                          groesse=erg.groesse)
         return {"ergebnis": str(erg.id), "pfad": erg.pfad, "dauer_s": dauer_s, "abschnitte": len(gelaufen.abschnitte),
                 "ersatz": sum(1 for a in gelaufen.abschnitte if a.bericht and a.bericht.ersatz),
-                "sprache": gelaufen.sprache, "ausgangssprache": gelaufen.ausgangssprache}
+                "sprache": gelaufen.sprache, "ausgangssprache": gelaufen.ausgangssprache,
+                "hintergrund": gemischt is not None, "fassung": FASSUNG}
     finally:
+        if huelle is not None:
+            huelle.cancel()
+            await asyncio.gather(huelle, return_exceptions=True)
         shutil.rmtree(ordner, ignore_errors=True)
 
 

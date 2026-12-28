@@ -1,6 +1,7 @@
 {
   "seiten": [
     { "name": "vertonen", "pfad": "/vertonen" },
+    { "name": "eintrag", "abfrage": "/api/v1/vertonungen?anzahl=1", "pfad": "/vertonen/eintrag/{eintraege.0.id}" },
     { "name": "neu-vorlesen", "pfad": "/vertonen/neu/vorlesen" },
     { "name": "neu-dialog", "pfad": "/vertonen/neu/dialog" },
     { "name": "neu-zeitgenau", "pfad": "/vertonen/neu/zeitgenau/kellerwolke" },
@@ -13,6 +14,6 @@
     { "name": "sprecher", "pfad": "/notizen/sprecher" },
     { "name": "woerterbuch", "pfad": "/notizen/woerterbuch" },
     { "name": "einstellungen", "pfad": "/einstellungen" },
-    { "name": "einstellungen-zeitgenau", "pfad": "/einstellungen/zeitgenau" }
+    { "name": "einstellungen-einpassen", "pfad": "/einstellungen/einpassen" }
   ]
 }

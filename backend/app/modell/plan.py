@@ -142,6 +142,7 @@ class Quelle(BaseModel):
 
 class Ziel(BaseModel):
     format: Zielformat = "mp3"
+    hintergrund: bool | None = None        # zeitgenau: Musik und Geräusche behalten; None: wie eingestellt
 
 
 class Aussprachebild(BaseModel):

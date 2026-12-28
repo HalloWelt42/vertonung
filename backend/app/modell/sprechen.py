@@ -14,7 +14,7 @@ from .plan import StimmWahl
 
 class SprechenAnfrage(BaseModel):
     text: str = Field(min_length=1, max_length=2000)
-    stimme: StimmWahl | None = None          # ohne: die Stimme ab Werk
+    stimme: StimmWahl | None = None          # ohne: die Standardstimme
     sprache: str | None = None               # ohne: die Sprache der App
     tempo: float = Field(1.0, ge=0.5, le=2.0)
     ausschreiben: bool = True                # Zahlen, Einheiten, Abkürzungen, Datum und Uhrzeit sprechbar machen

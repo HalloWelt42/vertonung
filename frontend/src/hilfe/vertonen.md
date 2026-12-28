@@ -5,6 +5,26 @@ bereich: Bedienung
 symbol: fa-microphone
 ---
 
+## Die Liste {#liste}
+
+Alles, was vertont wird oder wurde, steht in einer Liste, auch die Videos aus TubeVault:
+
+- **Läuft** und **Wartet**: noch in Arbeit. Das Auge zeigt, wie die Vertonung entsteht, das Kreuz bricht ab.
+- **Neu**: fertig und noch nicht abgehakt. Der Haken setzt sie auf **Erledigt**, die Tonspur bleibt.
+- **Reste**: gescheitert oder abgebrochen, mit dem Grund. In den Angaben steht **Erneut versuchen**.
+
+Der Papierkorb löscht, wenn du ihn eine Sekunde hältst. Der Hinweis an der Taste nennt vorher, was wegfällt und in welchem Ordner es liegt. Das Video oder die Aufnahme bleibt. Mehrere auf einmal wählst du über die Kästchen am Zeilenanfang.
+
+## Mehrere Tonspuren {#tonspuren}
+
+Mit **Neu vertonen** bekommt ein Eintrag eine weitere Tonspur, etwa mit einer anderen Stimme. Die vorhandenen bleiben, bis du sie einzeln löschst. Der Punkt davor bestimmt, welche abgespielt wird. **Vergleichen** wechselt an derselben Stelle zwischen Original und Tonspuren.
+
+Bei Videos aus TubeVault liegen die Tonspuren dort. Löschst du eine, ist sie in beiden Apps weg.
+
+## Zusehen {#zusehen}
+
+Die Zeitachse zeigt von oben nach unten das Original, wer wann spricht, den Hintergrund, die gesprochenen Sätze und das Ergebnis. Schraffierte Sätze folgen noch. Rechts siehst du, wie lang der Satz im Original war, wie viel Platz er hat und wie er eingepasst wurde. Wählst du selbst einen Satz, bleibt die Ansicht dort stehen; **Folgen** springt zurück zum laufenden.
+
 ## Neu anlegen {#neu}
 
 Bei **Dialog** beginnt jede Zeile mit dem Namen der Rolle:

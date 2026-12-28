@@ -6,6 +6,7 @@
   import * as api from "./lib/api";
   import * as tapi from "./transkription/lib/api";
   import * as wege from "./transkription/lib/wege";
+  import Einstellungen from "./seiten/Einstellungen.svelte";
   import Notizen from "./seiten/Notizen.svelte";
   import Stimmen from "./seiten/Stimmen.svelte";
   import Vertonen from "./seiten/Vertonen.svelte";
@@ -19,9 +20,10 @@
   });
 
   const bereiche: Bereich[] = [
-    { schluessel: "vertonen", titel: "Vertonen", symbol: "fa-wave-square", seite: Vertonen, reiter: true },
+    { schluessel: "vertonen", titel: "Vertonungen", symbol: "fa-wave-square", seite: Vertonen, reiter: true },
     { schluessel: "stimmen", titel: "Stimmen", symbol: "fa-user-group", seite: Stimmen, reiter: true },
     { schluessel: "notizen", titel: "Notizen", symbol: "fa-microphone", seite: Notizen, reiter: true },
+    { schluessel: "einstellungen", titel: "Einstellungen", symbol: "fa-sliders", seite: Einstellungen, reiter: true },
   ];
 
   async function oeffnen(a: Anfrage): Promise<string> {
@@ -38,4 +40,4 @@
 </script>
 
 <Schale {bereiche} fassung={__APP_FASSUNG__} {oeffnen} form="kopf" kopfNavigation="flach" praegung="schlicht" schriftzug="Vertonung" marke="/symbol-frei.svg"
-        ansicht={{ schrift: "mittel" }} telefonQuer={["vertonen", "vertonen/*", "stimmen", "stimmen/*", "notizen", "notizen/*"]} telefonDicht hilfe />
+        ansicht={{ schrift: "mittel" }} telefonQuer={["vertonen", "vertonen/*", "stimmen", "stimmen/*", "notizen", "notizen/*", "einstellungen", "einstellungen/*"]} telefonDicht hilfe />

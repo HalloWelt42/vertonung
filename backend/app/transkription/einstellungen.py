@@ -9,10 +9,10 @@ from pydantic import BaseModel, Field, SecretStr
 
 from .sprachen import Sprache
 
-HOEREN = {"gruppe": "Hören"}
+HOEREN = {"gruppe": "Transkript"}
 SPRECHER = {"gruppe": "Sprecher"}
-KI = {"gruppe": "KI"}
-TECHNIK = {"gruppe": "Technik"}
+MODELLE = {"gruppe": "Modelle & Dienste"}
+AUFNAHMEN = {"gruppe": "Aufnahmen"}
 
 # Ohne Hinweis kippt der Hördienst in langen Strecken in Kleinschrift ohne Satzzeichen (HELF-3)
 STILSATZ = "Hallo, schön, dass du da bist. Wir sprechen heute über das Projekt: Wie ist der Stand, und was fehlt noch?"
@@ -41,10 +41,10 @@ class TranskriptionsEinstellungen(BaseModel):
                                       description="Vorgabe für die Wahl je Aufnahme. Ab Werk ohne: die automatische Zuordnung "
                                                   "ist nicht bei jeder Aufnahme sauber. Sprecher erkennen oder von Hand zuordnen "
                                                   "geht jederzeit später am Transkript.")
-    dienst_sprecher: str = Field("klangwerk-sprecher", title="Dienst für Stimmabdrücke", json_schema_extra=SPRECHER,
+    dienst_sprecher: str = Field("klangwerk-sprecher", title="Sprecher wiedererkennen", json_schema_extra=MODELLE,
                                  description="Liefert je Stelle einen Stimmabdruck; damit werden Stimmen gruppiert und mit den "
                                              "Profilen verglichen.")
-    dienst_trennen: str = Field("klangwerk-trennen", title="Dienst für die Sprechertrennung", json_schema_extra=SPRECHER,
+    dienst_trennen: str = Field("klangwerk-trennen", title="Sprecher trennen", json_schema_extra=MODELLE,
                                 description="Sagt, wer wann spricht.")
     trennen_zugang: SecretStr = Field(SecretStr(""), title="Zugang zum Modell der Sprechertrennung", json_schema_extra=SPRECHER,
                                       description="Nur nötig, wenn der Dienst meldet, dass ihm der Zugang zu seinem Modell fehlt. "
@@ -59,16 +59,16 @@ class TranskriptionsEinstellungen(BaseModel):
                                         json_schema_extra={**SPRECHER, "schritt": 5, "einheit": "% Ähnlichkeit"},
                                         description="Zwei erkannte Sprecher mit so ähnlichen Stimmen werden einer.")
 
-    ki_modell: str = Field("qwen/qwen3-next-80b", title="Sprachmodell", json_schema_extra=KI,
+    ki_modell: str = Field("qwen/qwen3-next-80b", title="Sprachmodell", json_schema_extra=MODELLE,
                            description="Für Korrektur und Auswertung. Die App wählt das Modell, nie die Leitstelle; zur Wahl "
                                        "steht, was die Leitstelle dieser App für Text anbietet.")
 
     abriss_min: int = Field(10, ge=2, le=720, title="Abgerissene Aufnahme ablegen nach",
-                            json_schema_extra={**TECHNIK, "einheit": "Minuten"},
+                            json_schema_extra={**AUFNAHMEN, "einheit": "Minuten"},
                             description="Der Ton kommt schon während der Aufnahme auf den Server. Meldet sich das Gerät so lange "
                                         "nicht mehr, wird aus dem Angekommenen eine Notiz. Kommt der Rest später, wird er ergänzt.")
     abspiel_speicher_gb: int = Field(20, ge=1, le=500, title="Speicher für Abspielfassungen",
-                                     json_schema_extra={**TECHNIK, "einheit": "GB"},
+                                     json_schema_extra={**AUFNAHMEN, "einheit": "GB"},
                                      description="Der Spieler nutzt eine gewandelte Fassung jeder Aufnahme (dadurch ohne Versatz "
                                                  "zum Text). Wird es mehr, gehen die am längsten nicht gespielten zuerst; sie "
                                                  "entstehen bei Bedarf neu.")

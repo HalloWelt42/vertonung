@@ -148,11 +148,16 @@ async def test_ganzer_weg(tmp_path: Path):
                                  files={"datei": ("Dienst Probe.wav", ton_stereo(10.0), "audio/wav")},
                                  data={"name": "Verbundtest Dienst", "ausgangssprache": "en", "sprache": "de", "format": "m4a",
                                        "segmente": json.dumps(segmente), "stimme": json.dumps({"art": "katalog", "name": "aiden"}),
-                                       "behalten": "false"})
+                                       "bezug": "video-1", "behalten": "false"})
                 assert r.status_code == 201, r.text
                 dienst_auftrag = r.json()["id"]
                 dienst = (await fertig(c, h, dienst_auftrag))["ergebnis"]
                 assert (dienst["sprache"], dienst["ausgangssprache"]) == ("de", "en")
+                assert dienst["hintergrund"] is False and dienst["fassung"]    # der Dienst dafür war aus
+                zs = await c.get(f"/api/v1/dienst/{dienst_auftrag}/zeitachse", headers=h)
+                assert zs.status_code == 200 and len(zs.json()["saetze"]) == 2 and max(zs.json()["original"]) > 0
+                r = await c.get(f"/api/v1/dienst/{dienst_auftrag}/zeitachse?bekannt={zs.json()['revision']}", headers=h)
+                assert r.status_code == 304
                 assert schein.gehoert >= 2                                    # jeder neu gesprochene Abschnitt zurückgehört
                 dp = (await c.get(f"/api/v1/plaene/{dienst['plan_id']}", headers=h)).json()
                 angelegt.append(dp["haupt_id"])
@@ -184,6 +189,20 @@ async def test_ganzer_weg(tmp_path: Path):
                 assert {"Verbundtest Brief", "Verbundtest Szene"} <= {e["name"] for e in v["eintraege"]}
                 ton_ergebnis = await c.get(f"/api/v1/inhalt/plaene/{d['id']}/ergebnis", headers=h)
                 assert ton_ergebnis.status_code == 200 and ton_ergebnis.headers["content-type"].startswith("audio/mpeg")
+
+                # Die Liste (TV-29): Größe des Ergebnisses, Zeitachse mit Hintergrund, Löschen räumt Plan und Ton weg
+                li = {e["name"]: e for e in (await c.get("/api/v1/vertonungen", headers=h)).json()["eintraege"]}
+                assert li["Verbundtest Szene"]["zustand"] == "neu" and li["Verbundtest Szene"]["groesse"] == len(ton_ergebnis.content)
+                show = li["Verbundtest Show"]
+                za = (await c.get(f"/api/v1/vertonungen/{show['id']}/zeitachse", headers=h)).json()
+                assert max(za["original"]) > 0 and max(za["hintergrund"]) > 0 and max(za["deutsch"]) > 0 and za["ergebnis"]
+                weg = [li["Verbundtest Szene"]["id"], show["id"]]
+                r = (await c.post("/api/v1/vertonungen/loeschen", headers=h, json={"ids": weg})).json()
+                assert sorted(r["ids"]) == sorted(weg) and r["misslungen"] == []
+                li = {e["name"] for e in (await c.get("/api/v1/vertonungen", headers=h)).json()["eintraege"]}
+                assert "Verbundtest Szene" not in li and "Verbundtest Show" not in li and "Verbundtest Brief" in li
+                angelegt.remove(d["haupt_id"])                                  # selbst angelegter Text ging mit
+                assert {k.name for k in await kw.kinder(proben.id)} == {"Verbundtest Show.wav", "Verbundtest Show.srt"}
             finally:
                 await c.post("/api/v1/anmeldung/abmelden", headers=h)
     finally:

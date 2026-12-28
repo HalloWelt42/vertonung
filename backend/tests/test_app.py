@@ -102,7 +102,7 @@ def test_medienpool_nie_alle():
 
 
 async def test_auswahl_statt_freitext(app, monkeypatch):
-    """Stimme ab Werk und Ersatzstimme aus dem Katalog des Sprechdienstes, die Freigabe privater Stimmen als Paare aus
+    """Standardstimme und Ersatzstimme aus dem Katalog des Sprechdienstes, die Freigabe privater Stimmen als Paare aus
     den Apps der Kellerwolke und den privaten Stimmen mit Namen."""
     from app.modell.stimme import Stimme
 

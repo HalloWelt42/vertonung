@@ -18,6 +18,8 @@ CREATE TABLE IF NOT EXISTS dienst_ablage (
 );
 """, """
 ALTER TABLE dienst_ablage ADD COLUMN transkription_anfrage TEXT;
+""", """
+ALTER TABLE dienst_ablage ADD COLUMN bezug TEXT;
 """]
 FRIST = timedelta(hours=48)      # reicht für langes Warten auf das Transkribieren und das Abholen
 
@@ -31,12 +33,13 @@ class Ablage:
     plan_id: UUID | None
     frist_bis: datetime
     transkription: str | None = None    # Auftrag, der die Aufnahme transkribierte: das Transkript gehört dem Sender
+    bezug: str | None = None            # Kennung beim Sender, etwa die des Videos
 
 
 def _ablage(z: dict) -> Ablage:
     return Ablage(auftrag_id=z["auftrag_id"], haupt_id=UUID(z["haupt_id"]), app=z["app"], behalten=bool(z["behalten"]),
                   plan_id=UUID(z["plan_id"]) if z["plan_id"] else None, frist_bis=datetime.fromisoformat(z["frist_bis"]),
-                  transkription=z["transkription_anfrage"])
+                  transkription=z["transkription_anfrage"], bezug=z["bezug"])
 
 
 class DienstAblage:
@@ -46,11 +49,11 @@ class DienstAblage:
     async def einrichten(self) -> None:
         await self.db.einrichten("dienst_ablage", STUFEN)
 
-    async def eintragen(self, auftrag_id: str, haupt_id: UUID, app: str, behalten: bool) -> None:
+    async def eintragen(self, auftrag_id: str, haupt_id: UUID, app: str, behalten: bool, bezug: str | None = None) -> None:
         jetzt = datetime.now(UTC)
         await self.db.ausfuehren(
-            "INSERT INTO dienst_ablage (auftrag_id, haupt_id, app, behalten, frist_bis, erstellt_am) VALUES (?,?,?,?,?,?)",
-            (auftrag_id, str(haupt_id), app, int(behalten), (jetzt + FRIST).isoformat(), jetzt.isoformat()))
+            "INSERT INTO dienst_ablage (auftrag_id, haupt_id, app, behalten, frist_bis, erstellt_am, bezug) VALUES (?,?,?,?,?,?,?)",
+            (auftrag_id, str(haupt_id), app, int(behalten), (jetzt + FRIST).isoformat(), jetzt.isoformat(), bezug))
 
     async def plan_merken(self, auftrag_id: str, plan_id: UUID | str) -> None:
         await self.db.ausfuehren("UPDATE dienst_ablage SET plan_id = ? WHERE auftrag_id = ?", (str(plan_id), auftrag_id))
@@ -71,6 +74,9 @@ class DienstAblage:
     async def eine(self, auftrag_id: str) -> Ablage | None:
         z = await self.db.zeile("SELECT * FROM dienst_ablage WHERE auftrag_id = ?", (auftrag_id,))
         return _ablage(z) if z else None
+
+    async def alle(self) -> list[Ablage]:
+        return [_ablage(z) for z in await self.db.zeilen("SELECT * FROM dienst_ablage")]
 
     async def faellige(self, jetzt: datetime | None = None) -> list[Ablage]:
         """Was nicht bleiben soll und dessen Frist um ist."""

@@ -1,0 +1,110 @@
+/* Liste und Angaben der Vertonungen (Entwurf 3, TV-29), Kürzel vl-. Tasten, Farben und Flächen kommen aus dem Werkheft;
+   hier stehen Spalten und Höhen. Jede Zeile ist gleich hoch, jede Taste steht an fester Stelle. */
+
+/* == Aufteilung == goldener Schnitt zwischen Liste und Angaben */
+.vl-zwei { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.618fr) minmax(0, 1fr); gap: var(--a3); padding: 0 var(--a4) var(--a3); }
+.vl-feld { min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; background-color: var(--flaeche); border-radius: var(--r2); box-shadow: var(--wh-schatten);
+  --wh-taste-flaeche: var(--flaeche-2); --wh-taste-ueber: var(--karte-3); }
+.vl-feld:has(.auswahl-liste) { overflow: visible; }
+.vl-feld.telefon { flex: 1; border-radius: 0; box-shadow: none; }
+.vl-rollen { flex: 1; min-height: 0; overflow-y: auto; overflow-x: clip; scrollbar-width: thin; }
+.vl-leise { color: var(--text-2); }
+.vl-eine { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vl-zahl { text-align: end; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.vl-haltwort { display: inline-block; width: 5.2em; text-align: start; }
+.vl-stoerung { display: grid; place-items: center; width: var(--knopf-hoehe); color: var(--warn); }
+
+/* == Zeile am Rechner == */
+.vl-zeile { display: grid; grid-template-columns: 34px 80px minmax(0, 1fr) 84px 82px 74px 128px repeat(3, 36px); align-items: center; gap: 0 var(--a2); height: 56px; padding: 0 var(--a2) 0 var(--a1); border-block-end: 1px solid var(--rand); cursor: pointer; }
+.vl-zeile:hover { background-color: var(--bereich); }
+.vl-zeile.offen, .vl-tzeile.offen { background-color: var(--wh-jetzt); }
+.vl-zeile.kopf { position: sticky; top: 0; z-index: 2; height: 32px; background-color: var(--flaeche); color: var(--text-2); font-size: var(--klein); cursor: default; }
+.vl-abschnitt { position: sticky; top: 32px; z-index: 1; display: flex; align-items: center; gap: var(--a2); height: 36px; padding: 0 var(--a2) 0 var(--a3); background-color: var(--flaeche-2); --wh-taste-ueber: var(--karte-3); }
+.telefon .vl-abschnitt { top: 0; }
+.vl-bild { width: 80px; height: 45px; border-radius: 3px; object-fit: cover; background-color: var(--mulde); color: var(--text-3); display: grid; place-items: center; }
+.vl-titel { min-width: 0; line-height: 1.25; }
+.vl-titel > :is(b, small) { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vl-titel > b { font-weight: 600; }
+.vl-titel > small { font-size: var(--klein); color: var(--text-2); font-variant-numeric: tabular-nums; }
+.vl-titel em { margin-inline-start: 8px; font-style: normal; font-weight: 400; font-size: var(--klein); color: var(--akzent); }
+.vl-loeschen { display: contents; }
+.vl-gut:not(:disabled) { color: var(--akzent); }
+.vl-loeschen .halten { color: var(--gefahr); touch-action: none; }
+
+/* Haken und Wahlpunkt: gefüllt heißt gewählt */
+.vl-haken { appearance: none; flex: none; width: 18px; height: 18px; margin: 0 auto; border: 0; border-radius: 3px; background-color: var(--karte-3); display: grid; place-items: center; cursor: pointer; }
+.vl-haken:is(:checked, .an) { background-color: var(--akzent-flaeche); }
+/* Ausnahme: Symbol im Haken aus der Symbolschrift */
+.vl-haken:is(:checked, .an)::before { content: "\f00c"; font: 900 var(--klein)/1 "Font Awesome 6 Free"; color: var(--auf-akzent); }
+.vl-haken:indeterminate { background-color: var(--text-3); }
+/* Ausnahme: Symbol im Haken aus der Symbolschrift */
+.vl-haken:indeterminate::before { content: "\f068"; font: 900 var(--klein)/1 "Font Awesome 6 Free"; color: var(--flaeche); }
+.vl-haken:focus-visible, .vl-punkt:focus-visible { outline: 0; background-color: var(--text-3); }
+.vl-punkt { appearance: none; width: 18px; height: 18px; margin: 0; border: 5px solid var(--karte-3); border-radius: 50%; background-color: var(--karte-3); cursor: pointer; }
+.vl-punkt:checked { border-color: var(--akzent-flaeche); background-color: var(--auf-akzent); }
+
+/* Zustand */
+.vl-status { min-width: 0; margin-inline-start: var(--a1); display: flex; align-items: center; gap: var(--a2); white-space: nowrap; color: var(--text-2); }
+.vl-status > i { width: 18px; text-align: center; }
+.vl-status.neu { color: var(--warn); }
+.vl-status.erledigt { color: var(--akzent); }
+.vl-status.laeuft { display: grid; gap: 4px; color: var(--akzent); }
+.vl-schritt { display: flex; justify-content: space-between; gap: var(--a1); font-size: var(--klein); }
+.vl-schritt > :first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.vl-balken { display: block; height: 5px; border-radius: 2px; background-color: var(--mulde); overflow: hidden; }
+.vl-balken.dick { height: 7px; }
+.vl-balken > i { display: block; height: 100%; background-color: var(--akzent-flaeche); }
+.vl-tzeile .vl-status { display: inline-flex; gap: 6px; }
+
+/* Fuß: gleich hoch, ob gewählt ist oder nicht */
+.vl-fuss { flex: none; display: flex; align-items: center; gap: var(--a2); height: 52px; padding: 0 var(--a2) 0 var(--a3); border-block-start: 1px solid var(--rand); white-space: nowrap; }
+
+/* == Telefon == */
+.vl-tzeile { display: grid; grid-template-columns: 96px minmax(0, 1fr) 44px; align-items: center; gap: 0 var(--a2); height: 70px; padding: 0 var(--a1) 0 var(--a2); border-block-end: 1px solid var(--rand); cursor: pointer; }
+.vl-tzeile .vl-bild { width: 96px; height: 54px; }
+.vl-tzeile .vl-titel > b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; white-space: normal; line-height: 1.2; }
+.vl-tzeile .wh-taste, .telefon .vl-spur .wh-taste { width: 44px; height: 44px; }
+.vl-tfilter { flex: none; display: flex; gap: 2px; padding: var(--a1); border-block-start: 1px solid var(--rand); background-color: var(--leiste); }
+.vl-tfilter > button { flex: 1 1 0; min-width: 0; height: 44px; padding: 0; border: 0; border-radius: var(--r1); background: none; color: var(--text-2); font: inherit; font-size: var(--klein); display: flex; align-items: center; justify-content: center; gap: 5px; }
+.vl-tfilter > button.an { background-color: var(--wahl); color: var(--wahl-text); }
+
+/* == Angaben == */
+.vl-gross { position: relative; aspect-ratio: 16 / 7; background: var(--mulde) center / cover; }
+.vl-gross > .wh-taste { position: absolute; left: var(--a3); bottom: var(--a3); text-decoration: none; }
+.vl-innen { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--a4); padding: var(--a3) var(--a4) var(--a4); }
+.vl-innen :is(h2, h3, p), .vz-masse h3 { margin: 0; }
+.vl-innen h2 { font-size: var(--titel); font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.vl-innen h3, .vz-masse h3 { font-size: var(--gross); font-weight: 600; line-height: 1.3; }
+.vl-grund { color: var(--warn); overflow-wrap: anywhere; }
+.vl-reihe { display: flex; flex-wrap: wrap; align-items: center; gap: var(--a2); }
+.vl-reihe.oben { min-height: 40px; gap: 0; }
+.vl-spur { display: grid; grid-template-columns: minmax(0, 1fr) 84px 36px 36px; align-items: center; gap: 0 var(--a2); min-height: 52px; border-block-start: 1px solid var(--rand); }
+.vl-spur.mehrere { grid-template-columns: 22px minmax(0, 1fr) 84px 36px 36px; }
+.vl-spur small { white-space: normal; }
+.telefon .vl-spur { grid-template-columns: minmax(0, 1fr) 44px 44px; gap: 0 var(--a1); padding-block: var(--a1); }
+.telefon .vl-spur.mehrere { grid-template-columns: 26px minmax(0, 1fr) 44px 44px; }
+.vl-pfad { font-size: var(--klein); color: var(--text-3); overflow-wrap: anywhere; }
+.vl-form { display: grid; grid-template-columns: max-content minmax(0, 340px); align-items: center; gap: var(--a2) var(--a4); padding-block-start: var(--a2); }
+.vl-form .wh-feld { background-color: var(--flaeche-2); }
+.vl-form > .wh-taste { justify-self: start; }
+.vl-ja { display: inline-flex; align-items: center; gap: var(--a2); min-height: 32px; cursor: pointer; }
+.vl-ja > .vl-haken { margin: 0; }
+.vl-vergleich { display: grid; grid-template-columns: 36px minmax(0, 1fr) 62px; align-items: center; gap: var(--a2); padding-block: var(--a1) var(--a3); }
+.vl-vergleich > input { width: 100%; accent-color: var(--akzent-flaeche); }
+.vl-quellen { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--a1); }
+
+/* schmale Fenster am Rechner: erst Tonspuren, dann das Datum, dann stehen Liste und Angaben untereinander */
+@media (max-width: 1500px) {
+  .vl-zeile { grid-template-columns: 28px 80px minmax(0, 1fr) 68px 78px 62px 108px repeat(3, 34px); gap: 0 6px; }
+  .vl-zeile .wh-taste.quadrat { width: 34px; }
+}
+@media (max-width: 1280px) {
+  .vl-zeile { grid-template-columns: 28px 64px minmax(0, 1fr) 78px 108px repeat(3, 34px); }
+  .vl-zeile > :is(:nth-child(4), :nth-child(6)) { display: none; }
+  .vl-zeile .vl-bild { width: 64px; height: 36px; }
+}
+@media (max-width: 1040px) {
+  .vl-zwei { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1.2fr) minmax(0, 1fr); }
+  .vl-zwei .vl-gross { aspect-ratio: auto; height: 140px; }
+}
+.vt-platz.quer .vl-gross { aspect-ratio: auto; height: 116px; }

@@ -8,17 +8,39 @@ Tasten sind am Rechner überall 36 Pixel hoch, zweizeilige Felder 46. Am Telefon
 
 ## Vertonungen
 
-| Bedienung | Rechner | Telefon hochkant | Telefon quer |
+Neu aufgebaut nach Entwurf 3 (TV-29). Dieselbe Liste mit denselben Worten steht in TubeVault auf der Seite Vertonung. Links Liste,
+rechts Angaben im goldenen Schnitt; am Telefon sind die Angaben eine eigene Seite.
+
+| Bedienung | bisher | Rechner | Telefon |
 |---|---|---|---|
-| Filter Alle, Vorlesen, Dialog, Zeitgenau mit Zahlen | Leiste oben | Trichter im Kopf | Trichter rechts |
-| Suche | Leiste oben | Kopf | Lupe rechts |
-| Neu in drei Arten | drei Tasten rechts oben | Plus im Kopf | Plus rechts |
-| Öffnen | Klick auf die Zeile oder Eingabetaste | Tippen | Tippen |
-| Ergebnis anhören und anhalten | Taste am Zeilenende | gleich | gleich |
-| Geänderte sprechen | Zeile öffnen, rote Taste | gleich | gleich |
-| Stand: läuft mit Prozent, wartet, offen, geändert, älter, Hinweise, Fehler | eigene Spalte | in der Zeile | in der Zeile |
-| Stimmen, Ort, Dauer, geändert am | eigene Spalten, Ort ab 1440 | zweite Zeile, Ort in der Vertonung | wie hochkant |
-| Lange Liste | lädt beim Rollen nach | gleich | gleich |
+| Nach Zustand filtern: läuft, wartet, neu, Reste, erledigt, mit Zahlen | nur nach Art | Reiter im Kopf | Leiste unten |
+| Suche | Leiste oben | Kopf | Lupe im Kopf |
+| Neu in drei Arten | drei Tasten | eine Taste Vertonen | Plus im Kopf |
+| Aufträge aus TubeVault | nicht zu sehen | in derselben Liste, bleiben nach dem Abliefern | gleich |
+| Anhören und anhalten | Zeilenende | Zeilenende und je Tonspur in den Angaben | gleich |
+| Erledigt und zurück | gab es nicht | Haken in der Zeile, "Alle erledigt" im Abschnitt | gleich |
+| Löschen | gab es nicht | Papierkorb 1 Sekunde halten: Zeile, Spur, Auswahl, alle Reste | gleich |
+| Mehrere wählen | gab es nicht | Kästchen, Fuß mit Summe | Mehrere wählen im Kopf |
+| Abbrechen, erneut versuchen | in der Vertonung | Kreuz in der Zeile, Angaben | gleich |
+| Mehrere Tonspuren, Standardspur, neu vertonen | gab es nicht | Angaben | Angaben |
+| Original und Tonspuren vergleichen | gab es nicht | Angaben | Angaben |
+| Lange Liste | lädt nach | lädt nach | lädt nach |
+
+## Zusehen
+
+Zeitachse einer laufenden Vertonung (TV-26), geöffnet über das Auge. Am Rechner Übersicht, Achse und fünf Bahnen (Original,
+Sprecher, Hintergrund, Gesprochen, Ergebnis), rechts Bild, Maß des Satzes und mitlaufender Text. Am Telefon Bild, Schritte als
+Symbole, zwei Farbbänder und der laufende Satz.
+
+## Einstellungen
+
+| Bedienung | Rechner | Telefon |
+|---|---|---|
+| Bereiche und Suche | Spalte links | Kopf |
+| Werte ändern: Auswahlliste, Zahl mit Einheit, Haken | eine Zeile je Einstellung, Felder in einer Flucht | gleich |
+| Erklärung und Standardwert | Spalte rechts, zur berührten Einstellung | unter der Zeile |
+| Einzeln auf Standard | Pfeil am Zeilenende | gleich |
+| Speichern, Verwerfen | Kopf, erst nach einer Änderung | Kopf |
 
 ## Neu
 

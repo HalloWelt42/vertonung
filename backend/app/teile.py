@@ -32,8 +32,12 @@ from .modell.stimme import Stimme
 from .sprechen import Dienstnamen, Gewaehlt, Katalogstimme, KeineLeitstelle, Klonstimme, Sprechdienst, mit_modus
 from .tempo import Sprechtempo
 from .transkription.teile import Teile as Transkription
+from .vertonungen.eigene import Eigene
+from .vertonungen.liste import Vertonungen
+from .vertonungen.tubevault import TubeVault
 from .verzeichnis import Verzeichnis
 from .werk.werk import Werk
+from .zeitachse import Zeitachse, zeitachse
 
 if TYPE_CHECKING:
     from .geduld import Geduld
@@ -97,6 +101,9 @@ class Teile(Begleiter):
         geruest.einstellungen.anbieten("ersatzstimme", self.katalog_angebot)
         geruest.einstellungen.anbieten("private_stimmen_fuer", self.freigabe_angebot)
         self.ton = TonDienst(lambda: geruest.leitstelle, lambda: e().dienst_ton)     # Tonarbeit nur auf dem Mac
+        self.tubevault = TubeVault(self, lambda: geruest._transport)
+        self.vertonungen = Vertonungen([Eigene(self), self.tubevault])
+        geruest.verbindung_anmelden("TubeVault", self.tubevault.pruefen, wahlweise=True)
         self.transkription = Transkription(geruest, ausgenommen=(orte.DIENST,))
         self._probesperren: dict[str, asyncio.Lock] = {}
         self._fristen: asyncio.Task | None = None
@@ -114,6 +121,7 @@ class Teile(Begleiter):
         for lauf in (self._fristen, self._zahlen):
             if lauf:
                 lauf.cancel()
+        await self.tubevault.schliessen()
 
     async def katalogprobe(self, name: str) -> Path:
         """Hörprobe einer Katalogstimme: einmal gesprochen, danach liegt sie hier. Ein anderer Sprechdienst spricht neu."""
@@ -126,6 +134,10 @@ class Teile(Begleiter):
                 await self.dienst.sprechen(PROBESATZ, Katalogstimme(name), "de", 1.0, neu, titel=f"Hörprobe {name}")
                 neu.replace(ziel)
         return ziel
+
+    async def zeitachse(self, plan_id: UUID, anfrage: UUID | None = None) -> Zeitachse:
+        plan, _ = await self.plaene_fuer(anfrage).lesen(plan_id)
+        return await zeitachse(plan, self.speicher(plan_id), self.einstellungen)
 
     async def dienst_wegraeumen(self, a: Ablage) -> None:
         """Aufnahme eines Dienstauftrags samt Begleitern (Transkript, Plan, Ergebnis) in den Papierkorb der Kellerwolke,
@@ -155,6 +167,13 @@ class Teile(Begleiter):
                 await self.verzeichnis.nachrechnen(plan, e.id)
             except Exception as f:  # noqa: BLE001 - beim Öffnen oder nächsten Start wieder
                 logging.getLogger("vertonung").info("Verzeichnis: %s nicht nachgerechnet (%s)", e.id, f)
+        for e in await self.verzeichnis.alle():          # Einträge von vor 0.29 kennen die Größe ihres Ergebnisses nicht
+            if e.ergebnis_id is None or e.ergebnis_groesse is not None:
+                continue
+            try:
+                await self.verzeichnis.groesse_nachtragen(e.id, (await self.zugang(e.anfrage_id).knoten(e.ergebnis_id)).groesse or 0)
+            except Exception as f:  # noqa: BLE001 - beim nächsten Start wieder
+                logging.getLogger("vertonung").info("Verzeichnis: Größe von %s nicht gelesen (%s)", e.id, f)
 
     async def _fristen_wahren(self) -> None:
         """Stündlich: was nicht bleiben soll und nicht abgeholt wurde, nach der Frist wegräumen (nie, solange der

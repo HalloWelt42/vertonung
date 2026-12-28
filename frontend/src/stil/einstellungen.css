@@ -1,0 +1,41 @@
+/* Einstellungen als dichtes Formular (TV-29), Kürzel ve- */
+.ve-spalten { flex: 1; min-height: 0; display: grid; grid-template-columns: 200px minmax(0, 1fr) minmax(220px, 340px); gap: var(--a3); padding: 0 var(--a4) var(--a3); }
+.ve-spalten.telefon { grid-template-columns: minmax(0, 1fr); padding: 0; }
+.ve-bereiche { padding-block: var(--a1); }
+.ve-bereiche > button { display: flex; align-items: center; justify-content: space-between; height: 34px; padding: 0 var(--a3); border: 0; background: none; color: var(--text); font: inherit; text-align: start; cursor: pointer; }
+.ve-bereiche > button:hover { background-color: var(--flaeche-2); }
+.ve-bereiche > button.an { background-color: var(--wahl); color: var(--wahl-text); font-weight: 600; }
+.ve-bereiche i { font-size: var(--klein); }
+.ve-formular { position: relative; padding-block-end: 45vh; }
+.ve-formular > h2 { position: sticky; top: 0; z-index: 2; margin: 0; padding: var(--a2) var(--a3); background-color: var(--flaeche-2); font-size: var(--gross); font-weight: 600; line-height: 1.3; }
+.ve-zeile { display: grid; grid-template-columns: minmax(180px, 300px) minmax(0, 340px) 36px; align-items: center; gap: 0 var(--a3); min-height: 42px; padding: 2px var(--a2) 2px var(--a3); }
+.ve-zeile.an { background-color: var(--bereich); }
+.ve-zeile.neu > .ve-name { font-weight: 600; }
+.ve-zeile > .wh-taste:disabled { visibility: hidden; }
+.ve-wert { min-width: 0; }
+.ve-zeile:has(.ve-breit) { align-items: start; }
+.ve-zeile:has(.ve-breit) > .ve-name { line-height: 38px; }
+.ve-wert :is(.wh-feld, .wh-eingabe) { width: 100%; background-color: var(--flaeche-2); }
+.ve-wert .vl-haken { margin: 0; }
+.ve-zahl { display: grid; grid-template-columns: 92px minmax(0, 1fr); align-items: center; gap: var(--a2); }
+.ve-zahl > .wh-eingabe { text-align: end; font-variant-numeric: tabular-nums; }
+.ve-geheim { display: grid; grid-template-columns: minmax(0, 1fr) 36px 36px; }
+.ve-haken { display: grid; }
+.ve-erklaerung { padding: var(--a3) var(--a4); overflow-y: auto; }
+.ve-erklaerung > h2 { margin: 0 0 var(--a2); font-size: var(--titel); font-weight: 600; line-height: 1.25; }
+.ve-erklaerung > p { margin: 0 0 var(--a3); line-height: 1.45; }
+
+/* Telefon: Beschriftung links, Feld rechts; was breit ist, steht darunter */
+.ve-spalten.telefon .ve-formular { padding-block-end: 0; }
+.ve-spalten.telefon .ve-zeile { grid-template-columns: minmax(0, 1fr) minmax(0, 46%) 36px; gap: 0 var(--a1); min-height: 50px; padding: 3px 0 3px var(--a3); border-block-end: 1px solid var(--rand); }
+.ve-spalten.telefon .ve-wert { justify-self: stretch; }
+.ve-spalten.telefon .ve-wert:has(> .vl-haken) { justify-self: end; }
+.ve-spalten.telefon .ve-wert:has(> :is(.ve-breit, .ve-geheim)) { grid-column: 1 / -1; grid-row: 2; padding-inline-end: var(--a3); }
+.ve-spalten.telefon .ve-zahl { grid-template-columns: 72px minmax(0, 1fr); font-size: var(--klein); }
+.ve-spalten.telefon .ve-wert :is(.wh-feld, .wh-eingabe) { height: 44px; }
+.ve-spalten.telefon .ve-zeile > .wh-taste { grid-column: 3; grid-row: 1; }
+.ve-spalten.telefon .ve-name { hyphens: auto; overflow-wrap: anywhere; display: flex; align-items: center; justify-content: space-between; line-height: 1.25; }
+.ve-erklaeren { flex: none; width: 32px; height: 40px; padding: 0; border: 0; background: none; color: var(--text-3); font: inherit; }
+.ve-text { grid-column: 1 / -1; margin: 0; padding: 0 var(--a3) var(--a2) 0; line-height: 1.4; color: var(--text-2); }
+@media (max-width: 1180px) { .ve-spalten:not(.telefon) { grid-template-columns: 160px minmax(0, 1fr); } .ve-erklaerung { grid-column: 1 / -1; max-height: 120px; } }
+.ve-speichern { min-width: 5.6em; text-align: center; }

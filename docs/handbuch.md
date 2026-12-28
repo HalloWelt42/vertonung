@@ -14,7 +14,7 @@ schluessel_orte:
   - "Pi: `{{wurzel}}/.env`, Modus 0600, für Werte, die nicht ins Repo gehören"
   - "Pi: `{{wurzel}}/zertifikate/`, Blattzertifikat mit Schlüssel aus der Hausstelle (vom Ausrollen)"
 einrichten: einrichten.sh
-stand: 6484870
+stand: 962497f
 ---
 
 # Vertonung
@@ -96,10 +96,10 @@ Probe: `/api/v1/app` meldet `"einrichtung_noetig": false` und den Besitzer.
 Den Zugang zur [[Leitstelle]] besorgt das Ausrollen (anlegen oder übernehmen, Schlüssel als feste Einstellung in
 `{{wurzel}}/.env`, erneuern mit `tools/ausrollen.sh --zugaenge-erneuern`); unter Einstellungen, Verbindungen steht er
 mit Schloss. Aus der Sicherung steht der Rest im Verzeichnis; frisch "Tondienst" wählen und "Adresse dieser App" auf
-{{adresse}} setzen. Unter Sprechen "Stimme ab Werk" und "Ersatzstimme" aus dem Katalog wählen (leer: die Vorgabe des
+{{adresse}} setzen. Unter Sprechen "Standardstimme" und "Ersatzstimme" aus dem Katalog wählen (leer: die Vorgabe des
 Sprechdienstes). Unter Stimmen bei "Private Stimmen für" je Eintrag eine App aus den Zugängen der Kellerwolke und
 "alle privaten Stimmen" oder eine bestimmte Stimme wählen (Erlaubnisliste); der Medienpool bekommt nur einzelne.
-Unter Zeitgenau steht "Modell zum Übersetzen" (Vorgabe `qwen/qwen3-next-80b`): die Vertonung nennt dieses Modell bei
+Unter "Modelle & Dienste" steht "Modell zum Übersetzen" (Vorgabe `qwen/qwen3-next-80b`): die Vertonung nennt dieses Modell bei
 jeder Anfrage, die Leitstelle wählt nie selbst; die Auswahl zeigt nur Modelle, die die Leitstelle der App fürs
 Übersetzen anbietet. Damit Musik und Geräusche bleiben, muss am Mac der Dienst `klangwerk-stimme-entfernen`
 stehen ([[Klangwerk]]).

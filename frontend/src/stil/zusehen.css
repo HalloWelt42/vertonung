@@ -1,0 +1,89 @@
+/* Zeitachse zum Zusehen (TV-26), Kürzel vz-. Je Sprecher eine Farbe, auf der weiße Schrift lesbar ist. */
+/* Ausnahme: sechs Sprecherfarben, so viele Kennfarben mit lesbarer weißer Schrift haben die Marken nicht */
+.vz { --vz-s1: #117a6b; --vz-s2: #7a3a96; --vz-s3: #3b55a8; --vz-s4: #7a5200; --vz-s5: #a03468; --vz-s6: #555e00; --vz-rest: #3b55a8; --vz-deutsch: #6a6373; }
+/* Ausnahme: dieselben Sprecherfarben, für den dunklen Grund aufgehellt */
+[data-theme="dunkel"] .vz { --vz-s1: #14806f; --vz-s2: #8659b8; --vz-s3: #4f69c0; --vz-s4: #8d6410; --vz-s5: #b2487d; --vz-s6: #667011; --vz-rest: #6f8ce8; --vz-deutsch: #9a91ab; }
+
+/* == Schritte == */
+.vz-schritte { display: flex; gap: 2px; height: var(--knopf-hoehe); padding: 2px; border-radius: var(--r2); background-color: var(--mulde); }
+.vz-schritte > span { display: flex; align-items: center; gap: 7px; padding: 0 10px; border-radius: var(--r1); color: var(--text-3); white-space: nowrap; }
+.vz-schritte > .fertig { color: var(--akzent); }
+.vz-schritte > .laeuft { background-color: var(--flaeche); color: var(--text); font-weight: 600; }
+.vz-schritte b { min-width: 3em; text-align: end; }
+.vz-schritte.telefon { height: auto; justify-content: space-between; padding: 0 var(--a1); background: none; font-size: 1.35em; }
+.vz-schritte.telefon > span { padding: 0; background: none; }
+
+/* == Bahnen == */
+.vz-spuren { flex: 1; min-height: 0; display: grid; grid-template-rows: 36px 20px; grid-auto-rows: minmax(0, 1fr); gap: var(--a2); padding: var(--a3); }
+.vz-bahnzeile { min-height: 0; display: grid; grid-template-columns: 124px minmax(0, 1fr); align-items: center; gap: var(--a2); line-height: 1.2; }
+.vz-bahnzeile b { font-weight: 600; }
+.vz-bahnzeile small { display: block; font-size: var(--klein); color: var(--text-2); }
+.vz-bahn { position: relative; height: 100%; min-height: 0; border-radius: 3px; background-color: var(--flaeche-2); overflow: hidden; }
+.vz-bahn.klick { cursor: pointer; touch-action: none; outline: 0; }
+.vz-bahn.klick:focus-visible { background-color: var(--karte-3); }
+.vz-bahn > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.vz-fenster { position: absolute; inset-block: 0; background-color: color-mix(in srgb, var(--akzent) 26%, transparent); }
+.vz-zeiger { position: absolute; inset-block: 0; width: 2px; background-color: var(--text); pointer-events: none; }
+.vz-achse { position: relative; height: 100%; font-size: var(--klein); color: var(--text-2); font-variant-numeric: tabular-nums; }
+.vz-achse > span { position: absolute; transform: translateX(-50%); }
+.vz-achse > :first-child { transform: none; }
+.vz-achse > :last-child { transform: translateX(-100%); }
+/* Ausnahme: weiße Schrift auf den Sprecherfarben, hell wie dunkel */
+.vz-stueck { position: absolute; inset-block: 4px; margin: 0; padding: 3px 6px; border: 0; border-radius: 2px; background-color: var(--f); color: #ffffff; font: inherit; font-size: var(--klein); line-height: 1.2; text-align: start; overflow: hidden; display: flex; align-items: flex-start; }
+span.vz-stueck { inset-block: auto; }
+.vz-stueck > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden; }
+button.vz-stueck { cursor: pointer; }
+.vz-stueck.folgt { background: repeating-linear-gradient(135deg, var(--karte-3) 0 5px, transparent 5px 10px); color: var(--text-2); }
+.vz-stueck.wahl { background: var(--wh-haupt); color: var(--wh-auf-haupt); }
+
+/* == Rechts == Bild, Maß, Text; die Höhe des Maßes springt nie */
+.vz-rechts { min-width: 0; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: var(--a3); }
+.vz-rechts.film { grid-template-rows: auto auto minmax(0, 1fr); }
+.vz-bild { position: relative; }
+/* Ausnahme: Schwarz hinter einem Film mit anderem Seitenverhältnis */
+.vz-bild > video { display: block; width: 100%; aspect-ratio: 16 / 9; max-height: 34vh; background-color: #000000; object-fit: contain; }
+.vz-bild > .wh-taste { position: absolute; left: var(--a3); bottom: var(--a3); }
+.vz-masse { min-height: 146px; padding: var(--a3) var(--a4); }
+.vz-mass { display: grid; grid-template-columns: 90px minmax(0, 1fr) 54px; align-items: center; gap: var(--a2); height: 24px; }
+.vz-strecke > i { display: block; height: 14px; border-radius: 2px; background-color: var(--karte-3); }
+.vz-strecke > .s1 { background-color: var(--vz-s1); } .vz-strecke > .s2 { background-color: var(--vz-s2); } .vz-strecke > .s3 { background-color: var(--vz-s3); }
+.vz-strecke > .s4 { background-color: var(--vz-s4); } .vz-strecke > .s5 { background-color: var(--vz-s5); } .vz-strecke > .s6 { background-color: var(--vz-s6); }
+.vz-strecke > .normal { background-color: var(--vz-deutsch); }
+.vz-strecke > .ist { background-color: var(--wh-haupt); }
+.vz-text { position: relative; }
+.vz-satz { display: grid; grid-template-columns: 10px 44px minmax(0, 1fr); gap: var(--a2); width: 100%; margin: 0; padding: 7px var(--a3) 7px var(--a2); border: 0; background: none; color: var(--text); font: inherit; line-height: 1.35; text-align: start; cursor: pointer; content-visibility: auto; contain-intrinsic-size: auto 38px; }
+.vz-satz:hover { background-color: var(--bereich); }
+.vz-satz.wahl { background-color: var(--wh-jetzt); }
+.vz-satz.folgt { color: var(--text-3); }
+
+/* == Telefon == */
+.vz-schema { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--a3); padding: var(--a3) var(--a2); }
+.vz-schema .vz-bild > video { max-height: none; border-radius: 3px; }
+.vz-band { position: relative; height: 72px; border-radius: 3px; background-color: var(--flaeche-2); overflow: hidden; }
+.vz-band > i { position: absolute; inset-block: 6px; border-radius: 2px; }
+.vz-mit { height: 5.6em; margin: 0; display: grid; grid-template-columns: 14px minmax(0, 1fr); align-content: start; gap: var(--a2); padding: var(--a1) var(--a2); line-height: 1.35; overflow: hidden; }
+/* das Farbfeld nennt den Sprecher, dieselbe Farbe wie in den Bahnen */
+.vz-satz::before, .vz-mit::before { content: ""; align-self: start; aspect-ratio: 1; margin-block-start: 0.35em; border-radius: 2px; background-color: var(--f); }
+.vz-mit > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden; }
+.vt-platz.quer .vz-schema:has(.vz-bild) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.618fr); }
+.vt-platz.quer .vz-schema > .vz-bild { grid-row: 1 / 6; align-self: start; }
+.vt-platz.quer .vz-band { height: 48px; }
+.vt-platz.quer .vz-mit { height: 4.2em; }
+.vt-platz.quer .vz-mit > span { -webkit-line-clamp: 3; line-clamp: 3; }
+
+@media (max-width: 1280px) {
+  .vz-bahnzeile { grid-template-columns: 96px minmax(0, 1fr); }
+  .vz-schritte > span { padding: 0 6px; gap: 5px; }
+}
+@media (max-width: 1040px) {
+  .vz-schritte:not(.telefon) > :not(.laeuft) { font-size: 0; gap: 0; }
+  .vz-schritte:not(.telefon) > :not(.laeuft) > i { font-size: var(--gross); }
+  .vz-schritte:not(.telefon) > .offen { display: none; }
+  /* Tablet hochkant: Bild und Maß links, der Text rechts daneben */
+  .vz-rechts.film { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr); }
+  .vz-rechts.film > :last-child { grid-area: 1 / 2 / 3 / 3; }
+}
+/* flache Bahnen: nur die Namen, sonst liegen die Beschriftungen übereinander */
+@media (max-width: 1040px) and (max-height: 900px), (max-height: 640px) {
+  .vz-bahnzeile small { display: none; }
+}
